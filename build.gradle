@@ -78,6 +78,7 @@ allprojects {
     ext.ci = ci
 
     repositories {
+        mavenLocal()
         maven {
             name = 'Neoforge maven'
             url = 'https://maven.neoforged.net/releases/'

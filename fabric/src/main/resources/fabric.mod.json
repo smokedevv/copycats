@@ -5,9 +5,13 @@
   "name": "${mod_name}",
   "description": "${mod_description}",
   "authors": [
-    "${mod_authors}"
+    "${mod_authors}",
+    "smokedev1"
   ],
-  "contact": {},
+  "contact": {
+    "homepage": "https://github.com/copycats-plus/copycats",
+    "issues": "https://github.com/copycats-plus/copycats/issues"
+  },
   "license": "${mod_license}",
   "icon": "copycats_icon.png",
   "environment": "*",
@@ -33,8 +37,8 @@
     "copycats-common.mixins.json"
   ],
   "depends": {
-    "fabricloader": ">=0.15.7",
-    "minecraft": ">=1.20.1",
+    "fabricloader": ">=${fabric_loader_version}",
+    "minecraft": "${minecraft_version_range}",
     "create": "${create_fabric_range}"
   }
 }
