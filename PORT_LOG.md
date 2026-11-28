@@ -193,6 +193,10 @@ contains `fabric-renderer-indigo 1.7.1` and **no** `sodium`.
 
 ## Known follow-ups (still open)
 
+- **Black-purple particles when a copycat block is broken** — the break particles of a copycat
+  block show the missing-texture colour, both with connected textures enabled and with them
+  disabled. The particle icon of the copycat blocks does not resolve to the texture of the
+  material, so the block particle texture has to be looked at separately from the block model.
 - `modImplementation("curse.maven:athena-841890:…")` — the upstream Athena compat
   (`AthenaCompatImpl`, guarded by `Mods.ATHENA`) needs the library at compile time; it is an
   optional integration, not a Porting Lib usage.
