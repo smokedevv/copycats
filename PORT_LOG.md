@@ -92,18 +92,102 @@ contains `fabric-renderer-indigo 1.7.1` and **no** `sodium`.
 - **0** `NoSuchMethodError`, `NoClassDefFoundError`, `ClassCastException`, `Exception rendering`
   in either run; no new crash report.
 
-## Known follow-ups (not part of this change)
+## Phase 4 — Resources / data generation
 
-- `fabric/src/generated/resources/data/copycats/recipes/crafting/*.json` — **68** recipes still use
-  the `porting_lib:conditional` type, and Porting Lib is **not** a runtime dependency
-  (it is not in the loaded-mod list). The datagen run still passes
-  `-Dporting_lib.datagen.existing_resources=…` / `-Dporting_lib.datagen.existing-mod=create`.
-  → Phase 4: replace the recipe type and drop the Porting Lib datagen wiring.
-- The generated resources use the **pre-1.21 plural** data folder names
-  (`recipes/`, `loot_tables/`, `advancements/`, `tags/items/`). Minecraft 1.21.1 uses the
-  **singular** names (`recipe/`, `loot_table/`, `advancement/`, `tags/item/`), so these files are
-  silently ignored by the game — no recipes, no loot tables, no advancements are loaded.
-  → Phase 4: migrate the whole data tree.
+### A. Recipes: `porting_lib:conditional` → Fabric resource conditions
+
+- Symptom: **no recipes at all** in the recipe book on Fabric.
+- Two independent causes:
+  1. The recipes were written with the Porting Lib `porting_lib:conditional` type, and Porting Lib
+     is **not** a runtime dependency (it is not in the loaded-mod list), so the loader could not read
+     them. The datagen run also still passed `-Dporting_lib.datagen.existing_resources=…` /
+     `-Dporting_lib.datagen.existing-mod=create`.
+  2. The generated tree used the **pre-1.21 plural** data folder names (`recipes/`, `loot_tables/`,
+     `advancements/`, `tags/blocks/`, `tags/items/`). Minecraft 1.21.1 uses the **singular** names
+     (`recipe/`, `loot_table/`, `advancement/`, `tags/block/`, `tags/item/`), so those files were
+     silently ignored by the game — no recipes, no loot tables, no advancements were loaded.
+- Fix — the condition is **kept**, not dropped, and implemented as a **registered** Fabric resource
+  condition:
+  - `FeatureEnabledCondition` implements `ResourceCondition`; its type is registered through
+    `ResourceConditions.register(FeatureEnabledCondition.TYPE)` — called at the mod initialization
+    (`fabric CopycatsImpl` → `CCCraftingConditions.register()`), so the **loader** evaluates it and
+    not only the data generation.
+  - The conditions are written into the **`fabric:load_conditions`** array of the recipe **and** of
+    its advancement — the counterpart of NeoForge's `neoforge:conditions`.
+  - `ConditionalRecipeOutput` (new) encodes the recipe itself and writes both files: the vanilla
+    recipe provider writes the recipe straight from the recipe codec and leaves no room for
+    additional keys. The writes are registered as pending writes of the provider, so the data
+    generation waits for them.
+- The feature toggle is therefore still honoured: a recipe of a disabled feature disappears.
+
+### B. Static resources on Fabric
+
+- The Create Fabric fork ships a reduced Registrate whose `addDataGenerator` is a **no-op**, so the
+  blockstates, models, lang entries, loot tables and tags are **not generated** on Fabric. They were
+  moved to `fabric/src/main/resources` and are shipped as static files; the data folders were renamed
+  to the 1.21.1 layout on the way.
+- Only the **recipes** are still generated on Fabric, because they carry the resource conditions.
+- `CCDatagen` / `CCTagGen` moved to the **NeoForge** module: they need the full Registrate, and
+  `CCTagGen` additionally needs `RegistrateTagsProvider$IntrinsicImpl`, which only exists upstream.
+- The loot tables and the tags were checked for the same problem as the recipes — they had the same
+  plural folder names and were fixed together with them.
+
+### C. Registrate entries: no method references
+
+- The upstream Registrate's `RegistryEntry` extends `net.neoforged.neoforge.registries.DeferredHolder`
+  and inherits `get()` from it, while the reduced Registrate of the Create Fabric fork declares
+  `get()` on `RegistryEntry` itself. A method reference like `AllBlocks.COPYCAT_PANEL::get` lowers to
+  an `invokedynamic` whose implementation method is owned by `DeferredHolder` — a class that does not
+  exist on the Fabric runtime classpath → `NoClassDefFoundError`.
+- Fixed by calling the entry inside a lambda (`() -> AllBlocks.COPYCAT_PANEL.get()`), which lowers to
+  a plain `invokevirtual` on the receiver's static type and resolves on both loaders.
+  Affected: `CCStandardRecipes` (8 references) and `MigrationManager` (1 reference).
+- The zinc ingredient was fixed as well: the enum offered `c:ingots/zinc` for NeoForge and
+  `c:zinc_ingots` for Fabric, but only the former exists — **neither** NeoForge Create 6.0.8 **nor**
+  Fabric Create 6.0.11 ships a `c:zinc_ingots` tag. One tag is used on both sides now, so the
+  stonecutting recipes no longer end up with an empty ingredient.
+
+### D. Copycat fence ↔ copycat wall do not connect
+
+- Symptom: a copycat fence did not join a copycat wall, although both did join a copycat fence gate.
+- Root cause: that is the **vanilla** rule, not a port regression. In 1.21.1
+  `FenceBlock.connectsTo` accepts fences and fence gates only, and the **private**
+  `WallBlock.connectsTo` accepts walls, iron bars and fence gates only. The copycat port inherited
+  that exactly.
+- Fix:
+  - `CopycatFenceBlock` overrides the **public** `connectsTo` and accepts a `CopycatWallBlock`. The
+    vanilla fence passes the face sturdiness of the neighbour in as the `isSturdy` argument and uses
+    the result of `connectsTo` as the value of the connection property, so the arm towards the wall
+    is raised in both the placement and the update path.
+  - The wall check lives in a **private** method of `WallBlock`, which a subclass cannot override, so
+    a **mixin** (`WallBlockMixin`) injects at its head and accepts a `CopycatFenceBlock`.
+- The scope stays on the copycat blocks: a vanilla fence still does not join a copycat wall and a
+  copycat fence still does not join a vanilla wall.
+- The connected texture is **not** changed: the materials of a fence and a wall differ, so no texture
+  may flow between them.
+
+### Gates
+
+- `grep -rl "porting_lib" fabric/src/generated common/src/generated` → empty
+  (`common/src/generated` does not exist).
+- `grep -rln "porting_lib" --include=*.java --include=*.json --include=*.gradle common fabric neoforge`
+  → empty — the only remaining mention is this documentation.
+- `grep -rn "net\.fabricmc\.fabric\.impl" --include=*.java common fabric neoforge` → empty.
+- `grep -rn "net\.caffeinemc\..*impl" --include=*.java common fabric neoforge` → empty.
+- The dedicated server starts to `Done` with **0** `Parsing error loading recipe` and **0**
+  `FAILED during APPLY | was not applied`.
+- Recipes: Fabric **68** / NeoForge **68**, the `copycats:*` id lists are **identical**; all 68
+  Fabric recipes and all 68 Fabric advancements carry `fabric:load_conditions`.
+- The vendored Fabric data tree is **byte identical** to the NeoForge generated one (loot tables and
+  tags, all eight tag namespaces).
+- The compiled `common` module contains **no** `DeferredHolder` reference any more.
+- The fence/wall connection was verified on a dedicated server through RCON: copycat fence
+  `east=true` towards a copycat wall, copycat wall `west=low` towards a copycat fence, while a
+  vanilla oak fence still does not join a copycat wall and a copycat fence still does not join a
+  vanilla cobblestone wall.
+
+## Known follow-ups (still open)
+
 - `modImplementation("curse.maven:athena-841890:…")` — the upstream Athena compat
   (`AthenaCompatImpl`, guarded by `Mods.ATHENA`) needs the library at compile time; it is an
   optional integration, not a Porting Lib usage.
