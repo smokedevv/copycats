@@ -46,7 +46,9 @@
     "foundation.copycat.ClientLevelMixin",
     "foundation.copycat.CTModelMixin",
     "foundation.copycat.LiquidBlockRendererMixin",
-    "foundation.copycat.multistate.ModelBlockRendererMixin"
+    "foundation.copycat.multistate.ModelBlockRendererMixin",
+    "foundation.copycat.ParticleEngineMixin",
+    "foundation.copycat.TerrainParticleMixin"
   ],
   "injectors": {
     "defaultRequire": 1

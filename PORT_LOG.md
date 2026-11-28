@@ -156,6 +156,30 @@ contains `fabric-renderer-indigo 1.7.1` and **no** `sodium`.
 - An earlier attempt widened the connection (a `connectsTo` override plus a `WallBlockMixin`) and was
   removed again — it made the port behave differently from the upstream mod without a reason.
 
+### E. Black-purple particles when a copycat block is broken
+
+- Symptom: breaking a copycat block showed the missing-texture colour (black-purple), both with
+  connected textures enabled and with them disabled.
+- Root cause: the purple particles were **not** the break effect (that one is the upstream
+  `ClientLevelMixin`, which substitutes the material and was already correct) but the
+  **mining-hit** particles. They are spawned by `ParticleEngine#crack(BlockPos, Direction)`,
+  called from `Minecraft#continueAttack` → `Minecraft#addHitEffects`. That method reads the block
+  state **from the level itself** (`level.getBlockState(pos)`) and builds the `TerrainParticle`
+  from it — the copycat models carry no particle texture, so the icon resolved to
+  `minecraft:missingno`. The upstream (NeoForge) mod has the same gap: it hooks the break effect
+  only, never the hit effect.
+- Fix (in `common`, so both loaders get it):
+  - `ParticleEngineMixin` redirects the `TerrainParticle` construction inside
+    `ParticleEngine#crack` and passes the **material** of the copycat instead of the copycat
+    state. When the block entity is already gone it falls back to `create:copycat_base` — air
+    would resolve to the missing sprite again.
+  - `TerrainParticleMixin` cancels NeoForge's extra `TerrainParticle#updateSprite(BlockState,
+    BlockPos)` for copycat states: NeoForge resolves the sprite a **second** time, from the
+    original state, and would undo the material sprite. Vanilla has no such method, so the
+    injection is `require = 0` and is simply skipped there.
+- The connected textures are not involved: the particle uses the particle icon of the material
+  itself, not the connected one.
+
 ### Gates
 
 - `grep -rl "porting_lib" fabric/src/generated common/src/generated` → empty
@@ -182,10 +206,6 @@ contains `fabric-renderer-indigo 1.7.1` and **no** `sodium`.
 
 ## Known follow-ups (still open)
 
-- **Black-purple particles when a copycat block is broken** — the break particles of a copycat
-  block show the missing-texture colour, both with connected textures enabled and with them
-  disabled. The particle icon of the copycat blocks does not resolve to the texture of the
-  material, so the block particle texture has to be looked at separately from the block model.
 - `modImplementation("curse.maven:athena-841890:…")` — the upstream Athena compat
   (`AthenaCompatImpl`, guarded by `Mods.ATHENA`) needs the library at compile time; it is an
   optional integration, not a Porting Lib usage.
