@@ -1,7 +1,6 @@
 package com.copycatsplus.copycats;
 
 import com.copycatsplus.copycats.config.CCConfigs;
-import com.copycatsplus.copycats.datagen.recipes.CCStandardRecipes;
 import com.copycatsplus.copycats.foundation.tooltip.CopycatDescription;
 import com.copycatsplus.copycats.network.CCPackets;
 import com.copycatsplus.copycats.utility.TooltipUtils;
@@ -10,15 +9,11 @@ import com.simibubi.create.foundation.item.ItemDescription;
 import com.simibubi.create.foundation.item.KineticStats;
 import com.simibubi.create.foundation.item.TooltipModifier;
 import net.createmod.catnip.lang.FontHelper;
-import net.minecraft.core.HolderLookup;
-import net.minecraft.data.DataGenerator;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.CreativeModeTab;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-
-import java.util.concurrent.CompletableFuture;
 
 public class Copycats {
     public static final String MODID = "copycats";
@@ -47,10 +42,6 @@ public class Copycats {
         CCConfigs.register();
 
         CCPackets.register();
-    }
-
-    public static void gatherData(DataGenerator.PackGenerator gen, CompletableFuture<HolderLookup.Provider> lookupProvider) {
-        gen.addProvider(output -> new CCStandardRecipes(output, lookupProvider));
     }
 
     public static CreateRegistrate getRegistrate() {

@@ -1,4 +1,4 @@
-package com.copycatsplus.copycats.datagen;
+package com.copycatsplus.copycats.datagen.neoforge;
 
 import com.copycatsplus.copycats.CCBlocks;
 import com.copycatsplus.copycats.Copycats;
@@ -11,6 +11,14 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.block.Block;
 
+/**
+ * Generates the block tags of the mods Copycats is compatible with.
+ * <p>
+ * This lives in the NeoForge module on purpose: the upstream Registrate tags the provider with
+ * {@code RegistrateTagsProvider$IntrinsicImpl}, a class that only exists in the upstream Registrate.
+ * The Create Fabric fork ships a reduced Registrate without it, so a provider compiled against the
+ * upstream one cannot be loaded on Fabric. The Fabric side vendors the generated tags instead.
+ */
 public class CCTagGen {
 
     public static void addGenerators() {

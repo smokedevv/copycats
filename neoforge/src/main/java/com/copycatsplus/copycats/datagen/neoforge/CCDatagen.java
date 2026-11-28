@@ -1,4 +1,4 @@
-package com.copycatsplus.copycats.datagen;
+package com.copycatsplus.copycats.datagen.neoforge;
 
 import com.copycatsplus.copycats.Copycats;
 import com.copycatsplus.copycats.foundation.tooltip.CopycatCharacteristics;
@@ -11,6 +11,14 @@ import com.tterrag.registrate.providers.ProviderType;
 import java.util.Map;
 import java.util.function.BiConsumer;
 
+/**
+ * The data generation that only the upstream Registrate can do.
+ * <p>
+ * The Create Fabric fork ships a reduced Registrate whose {@code addDataGenerator} is a no-op, so
+ * none of the blockstates, models, lang entries, loot tables and tags are generated on Fabric. The
+ * Fabric module vendors the generated files instead and only generates the recipes, which carry the
+ * Fabric resource conditions.
+ */
 public class CCDatagen {
 
     private static final CreateRegistrate REGISTRATE = Copycats.getRegistrate();

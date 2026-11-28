@@ -1,7 +1,6 @@
 package com.copycatsplus.copycats.datagen.neoforge;
 
 import com.copycatsplus.copycats.Copycats;
-import com.copycatsplus.copycats.datagen.CCDatagen;
 import com.copycatsplus.copycats.datagen.recipes.CCStandardRecipes;
 import com.copycatsplus.copycats.datagen.recipes.gen.CopycatsRecipeProvider;
 import com.simibubi.create.Create;
