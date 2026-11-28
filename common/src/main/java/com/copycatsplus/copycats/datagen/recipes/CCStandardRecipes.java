@@ -6,7 +6,6 @@ import com.copycatsplus.copycats.CCTags;
 import com.copycatsplus.copycats.foundation.copycat.ICopycatBlock;
 import com.copycatsplus.copycats.datagen.recipes.gen.CopycatsRecipeProvider;
 import com.copycatsplus.copycats.datagen.recipes.gen.GeneratedRecipeBuilder;
-import com.copycatsplus.copycats.utility.Platform;
 import com.simibubi.create.AllBlocks;
 import com.simibubi.create.AllItems;
 import com.tterrag.registrate.util.entry.ItemProviderEntry;
@@ -40,7 +39,7 @@ public class CCStandardRecipes extends CopycatsRecipeProvider {
     GeneratedRecipe COPYCAT_SLAB = copycat(CCBlocks.COPYCAT_SLAB, 2);
 
     GeneratedRecipe COPYCAT_SLAB_FROM_PANELS = create(CCBlocks.COPYCAT_SLAB).withSuffix("_from_panels")
-            .unlockedBy(AllBlocks.COPYCAT_PANEL::get)
+            .unlockedBy(() -> AllBlocks.COPYCAT_PANEL.get())
             .requiresResultFeature()
             .viaShaped(b -> b
                     .define('p', AllBlocks.COPYCAT_PANEL)
@@ -49,7 +48,7 @@ public class CCStandardRecipes extends CopycatsRecipeProvider {
             );
 
     GeneratedRecipe COPYCAT_SLAB_FROM_STEPS = create(CCBlocks.COPYCAT_SLAB).withSuffix("_from_steps")
-            .unlockedBy(AllBlocks.COPYCAT_STEP::get)
+            .unlockedBy(() -> AllBlocks.COPYCAT_STEP.get())
             .requiresResultFeature()
             .viaShaped(b -> b
                     .define('s', AllBlocks.COPYCAT_STEP)
@@ -89,7 +88,7 @@ public class CCStandardRecipes extends CopycatsRecipeProvider {
             );
 
     GeneratedRecipe COPYCAT_STEP_CYCLE_2 = create(CCBlocks.COPYCAT_VERTICAL_STEP).withSuffix("_from_conversion")
-            .unlockedBy(AllBlocks.COPYCAT_STEP::get)
+            .unlockedBy(() -> AllBlocks.COPYCAT_STEP.get())
             .requiresResultFeature()
             .viaShapeless(b -> b
                     .requires(AllBlocks.COPYCAT_STEP)
@@ -98,7 +97,7 @@ public class CCStandardRecipes extends CopycatsRecipeProvider {
     GeneratedRecipe COPYCAT_HALF_PANEL = copycat(CCBlocks.COPYCAT_HALF_PANEL, 8);
 
     GeneratedRecipe COPYCAT_PANEL_FROM_HALF_PANELS = create(AllBlocks.COPYCAT_PANEL).withSuffix("_from_half_panels")
-            .unlockedBy(CCBlocks.COPYCAT_HALF_PANEL::get)
+            .unlockedBy(() -> CCBlocks.COPYCAT_HALF_PANEL.get())
             .requiresFeature(CCBlocks.COPYCAT_HALF_PANEL)
             .viaShaped(b -> b
                     .define('s', CCBlocks.COPYCAT_HALF_PANEL)
@@ -163,7 +162,7 @@ public class CCStandardRecipes extends CopycatsRecipeProvider {
     GeneratedRecipe COPYCAT_HALF_LAYER_CYCLE = conversionCycle(CCBlocks.COPYCAT_HALF_LAYER, CCBlocks.COPYCAT_VERTICAL_HALF_LAYER, CCBlocks.COPYCAT_STACKED_HALF_LAYER);
 
     GeneratedRecipe COPYCAT_LAYER_FROM_HALF_LAYERS = create(CCBlocks.COPYCAT_LAYER).withSuffix("_from_half_layers")
-            .unlockedBy(CCBlocks.COPYCAT_HALF_LAYER::get)
+            .unlockedBy(() -> CCBlocks.COPYCAT_HALF_LAYER.get())
             .requiresFeature(CCBlocks.COPYCAT_HALF_LAYER)
             .viaShaped(b -> b
                     .define('s', CCBlocks.COPYCAT_HALF_LAYER)
@@ -248,7 +247,7 @@ public class CCStandardRecipes extends CopycatsRecipeProvider {
     }
 
     static GeneratedRecipeBuilder create(ItemProviderEntry<? extends ItemLike, ?> result) {
-        return create(result::get);
+        return create(() -> result.get());
     }
 
     static GeneratedRecipeBuilder create(ItemLike result) {
@@ -261,7 +260,7 @@ public class CCStandardRecipes extends CopycatsRecipeProvider {
         }
 
         return create(result)
-                .unlockedBy(AllItems.ZINC_INGOT::get)
+                .unlockedBy(() -> AllItems.ZINC_INGOT.get())
                 .returns(resultCount)
                 .requiresResultFeature()
                 .viaStonecuttingTag(TaggedIngredients.ZINC::getTag)
@@ -299,7 +298,7 @@ public class CCStandardRecipes extends CopycatsRecipeProvider {
             ItemProviderEntry<? extends ItemLike,?> currentEntry = cycle[i];
             ItemProviderEntry<? extends ItemLike,?> nextEntry = cycle[(i + 1) % cycle.length];
             result = create(nextEntry).withSuffix("_from_conversion")
-                    .unlockedBy(currentEntry::get)
+                    .unlockedBy(() -> currentEntry.get())
                     .requiresFeature(currentEntry.getId())
                     .requiresFeature(nextEntry.getId())
                     .viaShapeless(b -> b.requires(currentEntry.get()));
@@ -323,19 +322,19 @@ public class CCStandardRecipes extends CopycatsRecipeProvider {
     }
 
     public enum TaggedIngredients {
-        ZINC(CCTags.commonItemTag("ingots/zinc"), CCTags.commonItemTag("zinc_ingots"));
+        // Both loaders ship Create's common tag under the modern "c:ingots/<material>" layout.
+        // The legacy "c:zinc_ingots" path does not exist on either side, so it must not be used.
+        ZINC(CCTags.commonItemTag("ingots/zinc"));
 
 
-        private final TagKey<Item> neoforge;
-        private final TagKey<Item> fabric;
+        private final TagKey<Item> tag;
 
-        TaggedIngredients(TagKey<Item> neoforge, TagKey<Item> fabric) {
-            this.neoforge = neoforge;
-            this.fabric = fabric;
+        TaggedIngredients(TagKey<Item> tag) {
+            this.tag = tag;
         }
 
         public TagKey<Item> getTag() {
-            return Platform.getCurrent().equals(Platform.NEOFORGE) ? this.neoforge : this.fabric;
+            return this.tag;
         }
     }
 }
