@@ -60,7 +60,7 @@ public class MigrationManager {
         BlockPos pos = blockEntity.getBlockPos();
         BlockState state = chunk.getBlockState(pos);
         if (isCopycatAndNeedingConversion(state, blockEntity)) {
-            if (CCBlocks.getAllRegisteredMultiStateBlocks().stream().map(RegistryEntry::get).collect(Collectors.toSet()).contains(state.getBlock())) {
+            if (CCBlocks.getAllRegisteredMultiStateBlocks().stream().map(entry -> entry.get()).collect(Collectors.toSet()).contains(state.getBlock())) {
                 CompoundTag oldTag = blockEntity.saveWithFullMetadata(blockEntity.getLevel().registryAccess());
 
                 // Create and initialize the new BlockEntity
