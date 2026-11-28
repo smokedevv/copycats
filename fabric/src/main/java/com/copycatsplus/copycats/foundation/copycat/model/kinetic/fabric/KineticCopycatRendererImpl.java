@@ -3,6 +3,7 @@ package com.copycatsplus.copycats.foundation.copycat.model.kinetic.fabric;
 import com.copycatsplus.copycats.foundation.copycat.ICopycatBlockEntity;
 import com.copycatsplus.copycats.utility.fabric.ModelDataUtils;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.simibubi.create.foundation.model.ModelDataContext;
 import com.simibubi.create.foundation.model.data.ModelData;
 import com.simibubi.create.foundation.virtualWorld.VirtualRenderHelper;
 import dev.engine_room.flywheel.api.model.Model;
@@ -51,14 +52,20 @@ public class KineticCopycatRendererImpl {
 
     /**
      * Bakes the copycat model into a Flywheel instance, used by the visuals of the kinetic copycats.
+     * <p>
+     * Flywheel tessellates through the vanilla model renderer, which does not know about model data.
+     * The data is therefore published through {@link ModelDataContext} for the duration of the bake.
      */
     public static Model instancedModel(BakedModel model, ICopycatBlockEntity be) {
         WrappedRenderWorldFabric renderWorld = new WrappedRenderWorldFabric(be);
+        ModelData data = prepareModelData(renderWorld, model, be);
 
-        return new BakedModelBuilder(model)
+        AtomicReference<Model> instance = new AtomicReference<>();
+        ModelDataContext.with(data, null, () -> instance.set(new BakedModelBuilder(model)
                 .level(renderWorld)
                 .pos(be.getBlockPos())
-                .build();
+                .build()));
+        return instance.get();
     }
 
     /**
