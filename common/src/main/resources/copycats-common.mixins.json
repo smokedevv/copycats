@@ -24,7 +24,6 @@
     "copycat.sliding_door.SlidingDoorBlockEntityAccessor",
     "copycat.step.CopycatStepBlockMixin",
     "copycat.trapdoor.LivingEntityMixin",
-    "copycat.wall.WallBlockMixin",
     "entity.CatMixin",
     "feature_toggle.CreativeModeTabsAccessor",
     "foundation.copycat.BearingContraptionMixin",

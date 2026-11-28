@@ -147,24 +147,14 @@ contains `fabric-renderer-indigo 1.7.1` and **no** `sodium`.
   Fabric Create 6.0.11 ships a `c:zinc_ingots` tag. One tag is used on both sides now, so the
   stonecutting recipes no longer end up with an empty ingredient.
 
-### D. Copycat fence ↔ copycat wall do not connect
+### D. Copycat fence ↔ copycat wall: vanilla behaviour
 
-- Symptom: a copycat fence did not join a copycat wall, although both did join a copycat fence gate.
-- Root cause: that is the **vanilla** rule, not a port regression. In 1.21.1
-  `FenceBlock.connectsTo` accepts fences and fence gates only, and the **private**
-  `WallBlock.connectsTo` accepts walls, iron bars and fence gates only. The copycat port inherited
-  that exactly.
-- Fix:
-  - `CopycatFenceBlock` overrides the **public** `connectsTo` and accepts a `CopycatWallBlock`. The
-    vanilla fence passes the face sturdiness of the neighbour in as the `isSturdy` argument and uses
-    the result of `connectsTo` as the value of the connection property, so the arm towards the wall
-    is raised in both the placement and the update path.
-  - The wall check lives in a **private** method of `WallBlock`, which a subclass cannot override, so
-    a **mixin** (`WallBlockMixin`) injects at its head and accepts a `CopycatFenceBlock`.
-- The scope stays on the copycat blocks: a vanilla fence still does not join a copycat wall and a
-  copycat fence still does not join a vanilla wall.
-- The connected texture is **not** changed: the materials of a fence and a wall differ, so no texture
-  may flow between them.
+- The upstream (NeoForge) copycats have **no** connection between a copycat fence and a copycat wall
+  either. In 1.21.1 `FenceBlock.connectsTo` accepts fences and fence gates only, and the **private**
+  `WallBlock.connectsTo` accepts walls, iron bars and fence gates only. The port keeps exactly that
+  behaviour, so the copycat blocks differ from the vanilla ones in nothing but their texture.
+- An earlier attempt widened the connection (a `connectsTo` override plus a `WallBlockMixin`) and was
+  removed again — it made the port behave differently from the upstream mod without a reason.
 
 ### Gates
 
@@ -185,11 +175,10 @@ contains `fabric-renderer-indigo 1.7.1` and **no** `sodium`.
 - The vendored Fabric data tree is **byte identical** to the NeoForge generated one (loot tables and
   tags, all eight tag namespaces).
 - The compiled `common` module contains **no** `DeferredHolder` reference any more.
-- The fence/wall connection was verified on a dedicated server through RCON: copycat fence
-  `east=true` towards a copycat wall and copycat wall `west=tall` towards a copycat fence (a connected
-  wall side is `low` or `tall`, `none` is the disconnected value), while a vanilla oak fence still does
-  not join a copycat wall, a copycat wall does not join a vanilla oak fence and a copycat fence does
-  not join a vanilla cobblestone wall. The fence↔fence and fence↔gate connections are unchanged.
+- The fence/wall behaviour matches the upstream one and was verified on a dedicated server through
+  RCON: a copycat fence does **not** join a copycat wall (`east=false`), a copycat wall does **not**
+  join a copycat fence (`west=none`), while the fence↔fence and the fence↔fence-gate connections are
+  still there (`east=true`). The same holds for the vanilla neighbours.
 
 ## Known follow-ups (still open)
 
