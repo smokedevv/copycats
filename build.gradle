@@ -1,18 +1,16 @@
 plugins {
-    id "architectury-plugin" version "3.4.+"
-    id "dev.architectury.loom" version "1.10.+" apply false
+    id "architectury-plugin" version "3.5.+"
+    id "dev.architectury.loom" version "1.17.+" apply false
 }
 
 boolean ci = System.getenv("CI") != null ? System.getenv("CI").toBoolean() : false
 boolean nightly = ci && (System.getenv("RELEASE") != null ? !System.getenv("RELEASE").toBoolean() : true)
 
 def getGitTag = { ->
-    def stdout = new ByteArrayOutputStream()
-    exec {
-        commandLine "git", "describe", "--tags", "--abbrev=0"
-        standardOutput = stdout
-    }
-    def str = stdout.toString().trim().takeBetween("v", "+")
+    def proc = ["git", "describe", "--tags", "--abbrev=0"].execute()
+    proc.waitFor()
+    def stdout = proc.in.text.trim()
+    def str = stdout.takeBetween("v", "+")
     if (str == "") {
         return "0.0.0"
     }
@@ -71,7 +69,6 @@ allprojects {
     apply plugin: "maven-publish"
 
 
-    archivesBaseName = rootProject.archives_base_name
     String buildNumber = System.getenv("GITHUB_RUN_NUMBER")
     version = "${getGitTag()}+mc.${minecraft_version}-${project.name}${nightly ? "-build.${buildNumber}" : ""}"
     group = rootProject.maven_group
@@ -223,5 +220,5 @@ allprojects {
 }
 
 wrapper {
-    gradleVersion = "8.14"
+    gradleVersion = "9.9.2"
 }

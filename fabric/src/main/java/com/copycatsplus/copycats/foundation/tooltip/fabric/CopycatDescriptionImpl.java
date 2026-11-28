@@ -1,12 +1,10 @@
 package com.copycatsplus.copycats.foundation.tooltip.fabric;
 
 import com.copycatsplus.copycats.foundation.tooltip.CopycatDescription;
+import com.simibubi.create.foundation.event.entity.player.ItemTooltipEvent;
 import com.simibubi.create.foundation.item.TooltipModifier;
-import net.minecraft.network.chat.Component;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.ItemLike;
 import org.jetbrains.annotations.NotNull;
 
@@ -19,7 +17,10 @@ public class CopycatDescriptionImpl extends CopycatDescription implements Toolti
     }
 
     @Override
-    public void modify(ItemStack stack, Player player, TooltipFlag flags, List<Component> tooltip) {
+    public void modify(ItemTooltipEvent context) {
+        ItemStack stack = context.getItemStack();
+        @SuppressWarnings("unchecked")
+        List<net.minecraft.network.chat.Component> tooltip = (List<net.minecraft.network.chat.Component>) (List<?>) context.getToolTip();
         super.modify(stack.getItem(), tooltip);
     }
 

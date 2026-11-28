@@ -1,12 +1,12 @@
 package com.copycatsplus.copycats.foundation.copycat.model.kinetic.fabric;
 
-import com.jozufozu.flywheel.core.model.BlockModel;
-import com.jozufozu.flywheel.core.model.Bufferable;
-import com.jozufozu.flywheel.core.model.ShadeSeparatingVertexConsumer;
-import com.jozufozu.flywheel.core.virtual.VirtualEmptyBlockGetter;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.renderer.block.ModelBlockRenderer;
+import com.simibubi.create.foundation.model.data.ModelData;
+import com.simibubi.create.foundation.render.SbbVertexConsumer;
+import net.createmod.catnip.render.ShadedBlockSbbBuilder;
+import net.createmod.catnip.render.SuperByteBuffer;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.block.BlockRenderDispatcher;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.core.BlockPos;
@@ -15,12 +15,21 @@ import net.minecraft.world.level.BlockAndTintGetter;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
-public final class BakedModelWithDataBuilder implements Bufferable {
+/**
+ * Bakes a copycat model into a Catnip {@link SuperByteBuffer}, which is what the copycat block entity
+ * renderers draw.
+ * <p>
+ * The baking goes through Create's Fabric fork's {@code ModelBlockRenderer} extension, which threads the
+ * copycat's {@link ModelData} (material, occlusion and connected texture data) into the vanilla
+ * tessellation path. Without it the model would be tessellated with empty data and produce no quads.
+ */
+public final class BakedModelWithDataBuilder {
     private final BakedModel model;
-    private BlockAndTintGetter renderWorld = VirtualEmptyBlockGetter.INSTANCE;
+    private BlockAndTintGetter renderWorld;
     private BlockState referenceState = Blocks.AIR.defaultBlockState();
     private PoseStack poseStack = new PoseStack();
     private BlockPos renderPos = BlockPos.ZERO;
+    private ModelData data = ModelData.EMPTY;
 
     public BakedModelWithDataBuilder(BakedModel model) {
         this.model = model;
@@ -46,20 +55,26 @@ public final class BakedModelWithDataBuilder implements Bufferable {
         return this;
     }
 
-    @Override
-    public void bufferInto(VertexConsumer consumer, ModelBlockRenderer blockRenderer, RandomSource random) {
-        BakedModel model = this.model; //DefaultLayerFilteringBakedModel.wrap(this.model); // not sure what the goal of this filter is, but it filtered out all copycat quads
-        if (consumer instanceof ShadeSeparatingVertexConsumer shadeSeparatingWrapper) {
-            model = shadeSeparatingWrapper.wrapModel(model);
+    public BakedModelWithDataBuilder withData(ModelData data) {
+        this.data = data;
+        return this;
+    }
+
+    public SuperByteBuffer build() {
+        BlockRenderDispatcher dispatcher = Minecraft.getInstance().getBlockRenderer();
+        RandomSource random = RandomSource.createNewThreadLocalInstance();
+
+        ShadedBlockSbbBuilder sbb = ShadedBlockSbbBuilder.create();
+        SbbVertexConsumer consumer = new SbbVertexConsumer(sbb);
+        consumer.begin();
+        try {
+            poseStack.pushPose();
+            dispatcher.getModelRenderer().tesselateBlock(renderWorld, model, referenceState, renderPos, poseStack, consumer,
+                    false, random, 42L, OverlayTexture.NO_OVERLAY, data, null);
+            poseStack.popPose();
+        } finally {
+            consumer.release();
         }
-        blockRenderer.tesselateBlock(renderWorld, model, referenceState, renderPos, poseStack, consumer, false, random, 42, OverlayTexture.NO_OVERLAY);
-    }
-
-    public BlockModel toModel(String name) {
-        return BlockModel.of(this, name);
-    }
-
-    public BlockModel toModel() {
-        return toModel(referenceState.toString());
+        return sbb.end();
     }
 }

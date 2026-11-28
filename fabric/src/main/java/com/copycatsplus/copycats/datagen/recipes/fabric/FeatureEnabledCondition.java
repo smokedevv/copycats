@@ -3,12 +3,25 @@ package com.copycatsplus.copycats.datagen.recipes.fabric;
 import com.copycatsplus.copycats.Copycats;
 import com.copycatsplus.copycats.config.FeatureToggle;
 import com.google.gson.JsonObject;
-import net.fabricmc.fabric.api.resource.conditions.v1.ConditionJsonProvider;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.fabricmc.fabric.api.resource.conditions.v1.ResourceCondition;
+import net.fabricmc.fabric.api.resource.conditions.v1.ResourceConditionType;
+import net.fabricmc.fabric.api.resource.conditions.v1.ResourceConditions;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.GsonHelper;
 
-public class FeatureEnabledCondition implements ConditionJsonProvider {
-    public static final ResourceLocation NAME = Copycats.asResource("feature_enabled");
+public class FeatureEnabledCondition implements ResourceCondition {
+    public static final ResourceLocation ID = Copycats.asResource("feature_enabled");
+    public static final MapCodec<FeatureEnabledCondition> CODEC = RecordCodecBuilder.mapCodec(instance ->
+            instance.group(
+                    ResourceLocation.CODEC.fieldOf("feature").forGetter(c -> c.feature),
+                    Codec.BOOL.fieldOf("invert").forGetter(c -> c.invert)
+            ).apply(instance, FeatureEnabledCondition::new)
+    );
+    public static final ResourceConditionType<FeatureEnabledCondition> TYPE = ResourceConditionType.create(ID, CODEC);
+
     private final ResourceLocation feature;
     private final boolean invert;
 
@@ -22,24 +35,16 @@ public class FeatureEnabledCondition implements ConditionJsonProvider {
     }
 
     @Override
-    public ResourceLocation getConditionId() {
-        return NAME;
-    }
-
-    public boolean test() {
-        return FeatureToggle.isEnabled(feature) != invert;
+    public ResourceConditionType<?> getType() {
+        return TYPE;
     }
 
     @Override
-    public void writeParameters(JsonObject object) {
-        object.addProperty("feature", feature.toString());
-        object.addProperty("invert", invert);
+    public boolean test(@org.jetbrains.annotations.Nullable net.minecraft.core.HolderLookup.Provider registryLookup) {
+        return FeatureToggle.isEnabled(feature) != invert;
     }
 
-    public static FeatureEnabledCondition read(JsonObject object) {
-        return new FeatureEnabledCondition(
-                new ResourceLocation(GsonHelper.getAsString(object, "feature")),
-                GsonHelper.getAsBoolean(object, "invert")
-        );
+    public static void register() {
+        ResourceConditions.register(TYPE);
     }
 }

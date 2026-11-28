@@ -3,15 +3,16 @@ package com.copycatsplus.copycats.fabric.mixin.foundation.copycat.multistate;
 import com.copycatsplus.copycats.foundation.copycat.multistate.IMultiStateCopycatBlockEntity;
 import com.copycatsplus.copycats.foundation.copycat.multistate.MultiStateCopycatBlockEntity;
 import com.copycatsplus.copycats.content.copycat.cogwheel.CopycatCogWheelBlockEntity;
+import com.copycatsplus.copycats.foundation.copycat.model.fabric.CopycatModelFabric;
 import com.simibubi.create.foundation.blockEntity.SmartBlockEntity;
-import net.fabricmc.fabric.api.rendering.data.v1.RenderAttachmentBlockEntity;
+import com.simibubi.create.foundation.extension.BlockEntityExtension;
+import com.simibubi.create.foundation.model.data.ModelData;
+import net.fabricmc.fabric.api.blockview.v2.RenderDataBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
-import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.NotNull;
 import org.spongepowered.asm.mixin.Mixin;
-
-import java.util.Collections;
 
 /**
  * Implement platform-specific methods for multi-state copycat block entities.
@@ -24,17 +25,24 @@ public class MultiStateCopycatBlockEntityMixin {
             MultiStateCopycatBlockEntity.class,
             CopycatCogWheelBlockEntity.class
     })
-    public static abstract class BlockEntityWithoutAttachmentData extends SmartBlockEntity implements IMultiStateCopycatBlockEntity, RenderAttachmentBlockEntity {
+    public static abstract class BlockEntityWithoutAttachmentData extends SmartBlockEntity implements IMultiStateCopycatBlockEntity, BlockEntityExtension, RenderDataBlockEntity {
 
         public BlockEntityWithoutAttachmentData(BlockEntityType<?> type, BlockPos pos, BlockState state) {
             super(type, pos, state);
         }
 
         @Override
-        public @Nullable Object getRenderAttachmentData() {
-            synchronized (getMaterialItemStorage()) {
-                return Collections.synchronizedMap(getMaterialItemStorage().getMaterialMap());
-            }
+        @NotNull
+        public ModelData getModelData() {
+            return super.getModelData().derive()
+                    .with(CopycatModelFabric.MATERIALS_PROPERTY, getMaterialItemStorage().getMaterialMap())
+                    .build();
+        }
+
+        @Override
+        public void onLoad() {
+            super.onLoad();
+            IMultiStateCopycatBlockEntity.super.onLoad();
         }
     }
 }

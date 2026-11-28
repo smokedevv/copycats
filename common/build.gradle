@@ -23,9 +23,19 @@ dependencies {
     compileOnly("dev.engine-room.flywheel:flywheel-neoforge-api-${minecraft_version}:${flywheel_neoforge_version}")
     modImplementation("net.createmod.ponder:Ponder-NeoForge-${minecraft_version}:${ponder_version}")
 
+    // Catnip (net.createmod.catnip) networking API is accessed via NetworkHelper abstraction
+    // Platform-specific Ponder dependencies are in fabric/ and neoforge/ modules
+    // Catnip classes are bundled in Ponder-NeoForge (mojang-mapped), so no separate Catnip dependency needed
+    // But we need Catnip's BasePacketPayload.PacketTypeProvider for packet type definitions
+    modCompileOnly("net.createmod.catnip:Catnip-NeoForge-${minecraft_version}:${catnip_neoforge_version}") {
+        exclude group: "dev.engine_room.flywheel", module: "flywheel-neoforge-${minecraft_version}"
+    }
+
     // required for proper remapping and compiling
     modCompileOnly("net.fabricmc.fabric-api:fabric-api:${fabric_api_version}")
-    modCompileOnly("mezz.jei:jei-${minecraft_version}-common-api:${jei_common_version}")
+    modCompileOnly("mezz.jei:jei-${minecraft_version}-common-api:${jei_common_version}") {
+        exclude group: "mezz.jei", module: "jei-${minecraft_version}-common-api-intermediary"
+    }
     modCompileOnly("dev.emi:emi-xplat-mojmap:${emi_common_version}+${minecraft_version}")
 
     modImplementation("curse.maven:additional-placements-674852:${additionalplacements_neoforge_curse_id}")

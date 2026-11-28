@@ -1,6 +1,5 @@
-package com.copycatsplus.copycats.foundation.copycat.model.assembly.neoforge;
+package com.copycatsplus.copycats.foundation.copycat.model.assembly;
 
-import com.copycatsplus.copycats.foundation.copycat.model.assembly.*;
 import com.copycatsplus.copycats.foundation.copycat.model.assembly.quad.QuadAutoCull;
 import com.copycatsplus.copycats.foundation.copycat.model.assembly.quad.QuadTransform;
 import com.copycatsplus.copycats.foundation.copycat.multistate.MultiStateTextureAtlasSprite;
@@ -13,18 +12,24 @@ import net.minecraft.core.Direction;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.ApiStatus;
+import org.jetbrains.annotations.Nullable;
 
-import javax.annotation.Nullable;
 import javax.annotation.ParametersAreNonnullByDefault;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * Assembles copycat quads on top of vanilla {@link BakedQuad}s.
+ * <p>
+ * This is loader-agnostic: it only touches vanilla quad data and Create's {@code BakedModelHelper} /
+ * {@code BakedQuadHelper}, so both the NeoForge and the Fabric copycat models share it.
+ */
 @ApiStatus.Internal
 @ParametersAreNonnullByDefault
 @MethodsReturnNonnullByDefault
-public class CopycatRenderContextNeoForge extends CopycatRenderContext.Base<List<CopycatRenderContextNeoForge.CopycatBakedQuad>, List<CopycatRenderContextNeoForge.CopycatBakedQuad>> {
+public class CopycatRenderContextBakedQuad extends CopycatRenderContext.Base<List<CopycatRenderContextBakedQuad.CopycatBakedQuad>, List<CopycatRenderContextBakedQuad.CopycatBakedQuad>> {
 
-    public CopycatRenderContextNeoForge(List<CopycatBakedQuad> source, List<CopycatBakedQuad> destination, String property) {
+    public CopycatRenderContextBakedQuad(List<CopycatBakedQuad> source, List<CopycatBakedQuad> destination, String property) {
         super(source, destination, property);
     }
 

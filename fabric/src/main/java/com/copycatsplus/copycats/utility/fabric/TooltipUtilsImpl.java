@@ -7,9 +7,9 @@ public class TooltipUtilsImpl {
 
     @NotNull
     public static TooltipModifier sequential(TooltipModifier... modifiers) {
-        return (stack, player, flags, tooltips) -> {
+        return context -> {
             for (TooltipModifier modifier : modifiers) {
-                modifier.modify(stack, player, flags, tooltips);
+                modifier.modify(context);
             }
         };
     }

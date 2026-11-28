@@ -37,8 +37,13 @@
     "copycats-common.mixins.json"
   ],
   "depends": {
-    "fabricloader": ">=${fabric_loader_version}",
-    "minecraft": "${minecraft_version_range}",
-    "create": "${create_fabric_range}"
+    "fabricloader": ">=0.19.3",
+    "minecraft": "~1.21.1",
+    "create": ">=6.0.11-fabric.17"
+  },
+  "custom": {
+    "loom:injected_interfaces": {
+      "net/minecraft/class_2248": ["com/simibubi/create/foundation/extension/IBlockExtension"]
+    }
   }
 }

@@ -45,7 +45,7 @@ import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
-import net.neoforged.neoforge.common.Tags;
+import com.copycatsplus.copycats.utility.TagUtils;
 
 import javax.annotation.Nullable;
 import javax.annotation.ParametersAreNonnullByDefault;
@@ -257,7 +257,7 @@ public interface IMultiStateCopycatBlock extends ICopycatBlock, IStateType {
     @Override
     default ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hitResult) {
         // prioritize wrench interactions over others
-        if (stack.is(Tags.Items.TOOLS_WRENCH)) {
+        if (stack.is(TagUtils.getWrenchTag())) {
             InteractionResult result = AllItems.WRENCH.get().useOn(new UseOnContext(player, hand, hitResult));
             if (result.indicateItemUse())
                 player.swing(hand);

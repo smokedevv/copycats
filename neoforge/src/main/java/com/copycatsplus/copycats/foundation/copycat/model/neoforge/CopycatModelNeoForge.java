@@ -6,7 +6,7 @@ import com.copycatsplus.copycats.foundation.copycat.ICopycatBlockEntity;
 import com.copycatsplus.copycats.foundation.copycat.model.CopycatModelCore;
 import com.copycatsplus.copycats.foundation.copycat.model.FilteredBlockAndTintGetter;
 import com.copycatsplus.copycats.foundation.copycat.model.ScaledBlockAndTintGetter;
-import com.copycatsplus.copycats.foundation.copycat.model.assembly.neoforge.CopycatRenderContextNeoForge;
+import com.copycatsplus.copycats.foundation.copycat.model.assembly.CopycatRenderContextBakedQuad;
 import com.copycatsplus.copycats.foundation.copycat.multistate.IMultiStateCopycatBlock;
 import com.copycatsplus.copycats.foundation.copycat.multistate.IMultiStateCopycatBlockEntity;
 import com.copycatsplus.copycats.utility.neoforge.ModelDataUtils;
@@ -203,11 +203,11 @@ public class CopycatModelNeoForge extends BakedModelWrapperWithData {
         }
     }
 
-    protected @NotNull List<CopycatRenderContextNeoForge.CopycatBakedQuad> getQuads(BlockState state, @NotNull RandomSource rand, @NotNull ModelData data, RenderType renderType) {
+    protected @NotNull List<CopycatRenderContextBakedQuad.CopycatBakedQuad> getQuads(BlockState state, @NotNull RandomSource rand, @NotNull ModelData data, RenderType renderType) {
 
         prepareModelCore(state, rand, data);
 
-        List<CopycatRenderContextNeoForge.CopycatBakedQuad> allQuads = new ArrayList<>();
+        List<CopycatRenderContextBakedQuad.CopycatBakedQuad> allQuads = new ArrayList<>();
         Map<String, BlockState> materials = getMaterials(data);
         Map<String, OcclusionData> occlusionDataMap = getOcclusion(data);
         Map<String, ModelData> wrappedDataMap = getWrappedData(data);
@@ -242,22 +242,22 @@ public class CopycatModelNeoForge extends BakedModelWrapperWithData {
                 wrappedData = ModelDataUtils.mergeData(wrappedData, VirtualRenderHelper.VIRTUAL_DATA).build();
             }
 
-            List<CopycatRenderContextNeoForge.CopycatBakedQuad> quads = new ArrayList<>();
+            List<CopycatRenderContextBakedQuad.CopycatBakedQuad> quads = new ArrayList<>();
             for (Direction side : Iterate.directions) {
                 List<BakedQuad> templateQuads = model.getQuads(wrappedState, side, rand, wrappedData, renderType);
                 for (BakedQuad templateQuad : templateQuads) {
-                    quads.add(new CopycatRenderContextNeoForge.CopycatBakedQuad(templateQuad, side, entry.key()));
+                    quads.add(new CopycatRenderContextBakedQuad.CopycatBakedQuad(templateQuad, side, entry.key()));
                 }
             }
             List<BakedQuad> templateQuads = model.getQuads(wrappedState, null, rand, wrappedData, renderType);
             for (BakedQuad templateQuad : templateQuads) {
-                quads.add(new CopycatRenderContextNeoForge.CopycatBakedQuad(templateQuad, null, entry.key()));
+                quads.add(new CopycatRenderContextBakedQuad.CopycatBakedQuad(templateQuad, null, entry.key()));
             }
 
-            List<CopycatRenderContextNeoForge.CopycatBakedQuad> croppedQuads = getCroppedQuads(entry, state, quads, material);
+            List<CopycatRenderContextBakedQuad.CopycatBakedQuad> croppedQuads = getCroppedQuads(entry, state, quads, material);
 
             CopycatModelNeoForge.OcclusionData occlusionData = occlusionDataMap.get(entry.key());
-            for (CopycatRenderContextNeoForge.CopycatBakedQuad croppedQuad : croppedQuads) {
+            for (CopycatRenderContextBakedQuad.CopycatBakedQuad croppedQuad : croppedQuads) {
                 if (occlusionData != null && occlusionData.isOccluded(croppedQuad.cullFace))
                     continue;
 
@@ -279,9 +279,9 @@ public class CopycatModelNeoForge extends BakedModelWrapperWithData {
 
     @Override
     public @NotNull List<BakedQuad> getQuads(BlockState state, Direction side, @NotNull RandomSource rand, @NotNull ModelData data, RenderType renderType) {
-        List<CopycatRenderContextNeoForge.CopycatBakedQuad> templateQuads = renderSession.get().getQuads(state, rand, data, renderType);
+        List<CopycatRenderContextBakedQuad.CopycatBakedQuad> templateQuads = renderSession.get().getQuads(state, rand, data, renderType);
         List<BakedQuad> quads = new ArrayList<>();
-        for (CopycatRenderContextNeoForge.CopycatBakedQuad quad : templateQuads) {
+        for (CopycatRenderContextBakedQuad.CopycatBakedQuad quad : templateQuads) {
             if (side != quad.cullFace)
                 continue;
             quads.add(quad.toBakedQuad());
@@ -289,11 +289,11 @@ public class CopycatModelNeoForge extends BakedModelWrapperWithData {
         return quads;
     }
 
-    private List<CopycatRenderContextNeoForge.CopycatBakedQuad> getCroppedQuads(CopycatModelCore.ModelEntry entry, BlockState state, List<CopycatRenderContextNeoForge.CopycatBakedQuad> templateQuads, BlockState material) {
+    private List<CopycatRenderContextBakedQuad.CopycatBakedQuad> getCroppedQuads(CopycatModelCore.ModelEntry entry, BlockState state, List<CopycatRenderContextBakedQuad.CopycatBakedQuad> templateQuads, BlockState material) {
         if (entry.part() == null)
             return templateQuads;
-        List<CopycatRenderContextNeoForge.CopycatBakedQuad> quads = new ArrayList<>();
-        CopycatRenderContextNeoForge context = new CopycatRenderContextNeoForge(templateQuads, quads, entry.key());
+        List<CopycatRenderContextBakedQuad.CopycatBakedQuad> quads = new ArrayList<>();
+        CopycatRenderContextBakedQuad context = new CopycatRenderContextBakedQuad(templateQuads, quads, entry.key());
         entry.part().emitCopycatQuads(entry.key(), state, context, material);
         return quads;
     }
@@ -366,7 +366,7 @@ public class CopycatModelNeoForge extends BakedModelWrapperWithData {
 
     @FunctionalInterface
     public interface Renderer {
-        List<CopycatRenderContextNeoForge.CopycatBakedQuad> getQuads(BlockState state, @NotNull RandomSource rand, @NotNull ModelData data, RenderType renderType);
+        List<CopycatRenderContextBakedQuad.CopycatBakedQuad> getQuads(BlockState state, @NotNull RandomSource rand, @NotNull ModelData data, RenderType renderType);
     }
 
     public static class RenderSession implements Renderer {
@@ -375,14 +375,14 @@ public class CopycatModelNeoForge extends BakedModelWrapperWithData {
         private RandomSource rand = null;
         private ModelData data = null;
         private RenderType renderType = null;
-        private List<CopycatRenderContextNeoForge.CopycatBakedQuad> result = null;
+        private List<CopycatRenderContextBakedQuad.CopycatBakedQuad> result = null;
 
         public RenderSession(Renderer renderer) {
             this.renderer = renderer;
         }
 
         @Override
-        public List<CopycatRenderContextNeoForge.CopycatBakedQuad> getQuads(BlockState state, @NotNull RandomSource rand, @NotNull ModelData data, RenderType renderType) {
+        public List<CopycatRenderContextBakedQuad.CopycatBakedQuad> getQuads(BlockState state, @NotNull RandomSource rand, @NotNull ModelData data, RenderType renderType) {
             if (Objects.equals(this.state, state) && this.rand == rand && this.data == data && this.renderType == renderType && this.result != null) {
                 return result;
             }

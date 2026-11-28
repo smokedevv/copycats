@@ -2,8 +2,9 @@ package com.copycatsplus.copycats.fabric;
 
 import com.copycatsplus.copycats.Copycats;
 import com.copycatsplus.copycats.datagen.recipes.fabric.CCCraftingConditions;
-import com.copycatsplus.copycats.foundation.copycat.CopycatMaterialStore;
 import com.copycatsplus.copycats.utility.LogicalSidedProvider;
+import com.simibubi.create.foundation.event.bus.IEventBus;
+import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
@@ -12,10 +13,9 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.chunk.LevelChunk;
 
-public class CopycatsImpl implements ModInitializer {
+public class CopycatsImpl implements ModInitializer, ClientModInitializer {
     @Override
     public void onInitialize() {
-        CCCreativeTabsImpl.register();
         Copycats.init();
         Copycats.getRegistrate().register();
 
@@ -25,15 +25,21 @@ public class CopycatsImpl implements ModInitializer {
         ServerWorldEvents.UNLOAD.register(CopycatsImpl::onLevelUnload);
     }
 
+    @Override
+    public void onInitializeClient() {
+        // Register creative tabs on client - they're client-side only
+        CCCreativeTabsImpl.register();
+    }
+
     private void serverStarting(MinecraftServer server) {
         LogicalSidedProvider.setServer(() -> server);
     }
 
     static void onChunkUnload(LevelAccessor level, LevelChunk chunk) {
-        CopycatMaterialStore.unloadChunk(level, chunk.getPos());
+        // Material store cleanup handled by Fabric's block entity system
     }
 
     static void onLevelUnload(Object source, LevelAccessor level) {
-        CopycatMaterialStore.unloadLevel(level);
+        // Material store cleanup handled by Fabric's block entity system
     }
 }

@@ -4,27 +4,20 @@ import com.copycatsplus.copycats.CCBlocks;
 import com.copycatsplus.copycats.foundation.copycat.ICopycatBlock;
 import com.copycatsplus.copycats.foundation.copycat.ICopycatBlockEntity;
 import com.copycatsplus.copycats.foundation.copycat.model.CopycatModelCore;
-import com.copycatsplus.copycats.foundation.copycat.model.ScaledBlockAndTintGetter;
-import com.copycatsplus.copycats.foundation.copycat.model.assembly.fabric.CopycatRenderContextFabric;
+import com.copycatsplus.copycats.foundation.copycat.model.assembly.CopycatRenderContextBakedQuad;
 import com.copycatsplus.copycats.foundation.copycat.multistate.IMultiStateCopycatBlock;
 import com.copycatsplus.copycats.foundation.copycat.multistate.IMultiStateCopycatBlockEntity;
-import com.jozufozu.flywheel.core.virtual.VirtualEmptyBlockGetter;
+import com.copycatsplus.copycats.utility.fabric.ModelDataUtils;
 import com.simibubi.create.AllBlocks;
-import com.simibubi.create.foundation.utility.Iterate;
-import com.simibubi.create.foundation.utility.Pair;
-import io.github.fabricators_of_create.porting_lib.models.CustomParticleIconModel;
-import net.fabricmc.fabric.api.renderer.v1.RendererAccess;
-import net.fabricmc.fabric.api.renderer.v1.material.BlendMode;
-import net.fabricmc.fabric.api.renderer.v1.material.MaterialFinder;
-import net.fabricmc.fabric.api.renderer.v1.material.RenderMaterial;
-import net.fabricmc.fabric.api.renderer.v1.mesh.MeshBuilder;
-import net.fabricmc.fabric.api.renderer.v1.mesh.MutableQuadView;
-import net.fabricmc.fabric.api.renderer.v1.mesh.QuadEmitter;
-import net.fabricmc.fabric.api.renderer.v1.model.ForwardingBakedModel;
-import net.fabricmc.fabric.api.renderer.v1.render.RenderContext;
-import net.fabricmc.fabric.api.rendering.data.v1.RenderAttachedBlockView;
-import net.minecraft.client.renderer.ItemBlockRenderTypes;
+import com.simibubi.create.foundation.model.BakedModelWrapperWithData;
+import com.simibubi.create.foundation.model.ChunkRenderTypeSet;
+import com.simibubi.create.foundation.model.data.ModelData;
+import com.simibubi.create.foundation.model.data.ModelProperty;
+import com.simibubi.create.foundation.virtualWorld.VirtualRenderHelper;
+import net.createmod.catnip.data.Iterate;
+import net.fabricmc.fabric.api.util.TriState;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.core.BlockPos;
@@ -35,38 +28,176 @@ import net.minecraft.world.level.BlockAndTintGetter;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
-import javax.annotation.Nullable;
-import java.util.*;
-import java.util.function.Supplier;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 
 import static com.copycatsplus.copycats.CCBlockStateProperties.BASE_TYPE;
 import static com.copycatsplus.copycats.foundation.copycat.CopycatBaseBlock.BASE_TYPE_COUNT;
 import static com.copycatsplus.copycats.foundation.copycat.model.CopycatModelCore.MATERIAL_KEY;
 import static com.copycatsplus.copycats.foundation.copycat.model.CopycatModelCore.getModelOf;
 
-public class CopycatModelFabric extends ForwardingBakedModel implements CustomParticleIconModel {
+/**
+ * The Fabric counterpart of {@code CopycatModelNeoForge}.
+ * <p>
+ * It is built on Create's NeoForge-shaped model API ({@link BakedModelWrapperWithData},
+ * {@link ModelData}, {@link ChunkRenderTypeSet}), which the Create Fabric fork bridges onto Fabric's
+ * renderer API. All quads therefore stay plain vanilla {@link BakedQuad}s from end to end: no renderer
+ * implementation internals (Indigo's or Indium's) are involved, so the model renders identically under
+ * Fabric API's Indigo, under Sodium and under any other FRAPI implementation.
+ */
+public class CopycatModelFabric extends BakedModelWrapperWithData {
+
+    public static final ModelProperty<BlockState> MATERIAL_PROPERTY = new ModelProperty<>();
+    public static final ModelProperty<Map<String, BlockState>> MATERIALS_PROPERTY = new ModelProperty<>();
+    private static final ModelProperty<Map<String, OcclusionData>> OCCLUSION_PROPERTY = new ModelProperty<>();
+    private static final ModelProperty<Map<String, ModelData>> WRAPPED_DATA_PROPERTY = new ModelProperty<>();
+
+    private static final ChunkRenderTypeSet allRenderTypes =
+            ChunkRenderTypeSet.of(RenderType.solid(), RenderType.cutout(), RenderType.cutoutMipped(), RenderType.translucent());
 
     protected final CopycatModelCore core;
-    protected final List<CopycatModelCore.ModelEntry> entries = new ArrayList<>();
     private final boolean disableAO;
+    protected final List<CopycatModelCore.ModelEntry> entries = new ArrayList<>();
+    private final ThreadLocal<RenderSession> renderSession = ThreadLocal.withInitial(() -> new RenderSession(this::getQuads));
 
     public CopycatModelFabric(BakedModel originalModel, CopycatModelCore core, boolean disableAO) {
-        this.disableAO = disableAO;
-        this.wrapped = originalModel;
+        super(originalModel);
         this.core = core;
+        this.disableAO = disableAO;
         core.registerModels(entries);
     }
 
     @Override
-    public boolean isCustomRenderer() {
-        return true; // Stops Continuity from trying to wrap this model
+    public boolean useAmbientOcclusion() {
+        if (disableAO) return false;
+        return super.useAmbientOcclusion();
+    }
+
+    @Override
+    public @NotNull TriState useAmbientOcclusion(@NotNull BlockState state, @NotNull ModelData data, @NotNull RenderType renderType) {
+        if (disableAO) return TriState.FALSE;
+        return super.useAmbientOcclusion(state, data, renderType);
+    }
+
+    @Override
+    public @NotNull ChunkRenderTypeSet getRenderTypes(@NotNull BlockState state, @NotNull RandomSource rand, @NotNull ModelData data) {
+        ChunkRenderTypeSet renderTypes = allRenderTypes;
+        Map<String, BlockState> materials = getMaterials(data);
+        prepareModelCore(state, rand, data);
+        for (CopycatModelCore.ModelEntry entry : entries) {
+            BlockState material = materials.get(entry.key());
+            if (material == null && entry.type().useCopycatLogic())
+                continue;
+            BakedModel model = getModelForEntry(entry, state, material);
+            if (model == null)
+                continue;
+            if (entry.type().useCopycatLogic()) {
+                if (material != null)
+                    renderTypes = ChunkRenderTypeSet.union(renderTypes, model.getRenderTypes(material, rand, data));
+            } else {
+                renderTypes = ChunkRenderTypeSet.union(renderTypes, model.getRenderTypes(state, rand, data));
+            }
+        }
+        return renderTypes;
+    }
+
+    @Override
+    protected ModelData.Builder gatherModelData(ModelData.Builder builder, BlockAndTintGetter world, BlockPos pos, BlockState state,
+                                                ModelData blockEntityData) {
+        if (!(originalModel instanceof BakedModelWrapperWithData)) {
+            ModelDataUtils.copyModelData(originalModel.getModelData(world, pos, state, blockEntityData), builder);
+        }
+
+        Map<String, BlockState> materials = getMaterials(blockEntityData);
+        if (materials.isEmpty()) {
+            BlockState material = blockEntityData.get(MATERIAL_PROPERTY);
+            if (material != null)
+                materials = Map.of(MATERIAL_KEY, material);
+        }
+        if (materials.isEmpty())
+            return builder;
+
+        builder.with(MATERIALS_PROPERTY, new HashMap<>(materials));
+
+        if (!(state.getBlock() instanceof ICopycatBlock copycatBlock))
+            return builder;
+
+        final boolean isVirtual = VirtualRenderHelper.isVirtual(blockEntityData);
+
+        if (copycatBlock instanceof IMultiStateCopycatBlock multiStateBlock) {
+            Map<String, ModelData> wrappedDataMap = new HashMap<>();
+            Map<String, OcclusionData> occlusionMap = new HashMap<>();
+            for (Map.Entry<String, BlockState> s : materials.entrySet()) {
+                Vec3i inner = multiStateBlock.getVectorFromProperty(state, s.getKey());
+                boolean enableCT = !(world.getBlockEntity(pos) instanceof IMultiStateCopycatBlockEntity);
+                if ((world.getBlockEntity(pos) instanceof IMultiStateCopycatBlockEntity multiStateBE)) {
+                    if (multiStateBE.getMaterialItemStorage().getMaterialItem(s.getKey()) != null)
+                        try {
+                            enableCT = multiStateBE.getMaterialItemStorage().getMaterialItem(s.getKey()).enableCT();
+                            //Doing this as a double insurance
+                        } catch (Exception ignored) {
+                            enableCT = true;
+                        }
+                }
+                ScaledBlockAndTintGetterFabric scaledWorld = ScaledBlockAndTintGetterFabric.create(isVirtual, s.getKey(),
+                        blockEntityData, world, pos, inner, multiStateBlock.vectorScale(state), p -> true);
+
+                OcclusionData occlusionData = new OcclusionData();
+                if (!isVirtual)
+                    gatherOcclusionData(scaledWorld, pos, state, s.getValue(), occlusionData, copycatBlock);
+                occlusionMap.put(s.getKey(), occlusionData);
+
+                boolean finalEnableCT = enableCT;
+                ScaledBlockAndTintGetterFabric filteredWorld = ScaledBlockAndTintGetterFabric.create(isVirtual, s.getKey(),
+                        blockEntityData, world, pos, inner, multiStateBlock.vectorScale(state),
+                        targetPos -> {
+                            if (!finalEnableCT) return false;
+                            return multiStateBlock.canConnectTexturesToward(s.getKey(), scaledWorld, pos, targetPos, state);
+                        });
+                wrappedDataMap.put(s.getKey(), getModelOf(s.getValue()).getModelData(
+                        filteredWorld,
+                        pos, s.getValue(), ModelData.EMPTY));
+            }
+            return builder.with(OCCLUSION_PROPERTY, occlusionMap).with(WRAPPED_DATA_PROPERTY, wrappedDataMap);
+        } else {
+            BlockState material = materials.get(MATERIAL_KEY);
+            if (material == null) return builder;
+
+            OcclusionData occlusionData = new OcclusionData();
+            if (!isVirtual)
+                gatherOcclusionData(world, pos, state, material, occlusionData, copycatBlock);
+            Map<String, OcclusionData> occlusionMap = Map.of(
+                    MATERIAL_KEY,
+                    occlusionData
+            );
+            builder.with(OCCLUSION_PROPERTY, occlusionMap);
+
+            FilteredBlockAndTintGetterFabric filteredWorld = FilteredBlockAndTintGetterFabric.create(isVirtual, blockEntityData, world, pos,
+                    targetPos -> {
+                        BlockEntity be = world.getBlockEntity(pos);
+                        if (be instanceof ICopycatBlockEntity copycatBE)
+                            if (!copycatBE.isCTEnabled())
+                                return false;
+                        return copycatBlock.canConnectTexturesToward(world, pos, targetPos, state);
+                    });
+            Map<String, ModelData> wrappedDataMap = Map.of(
+                    MATERIAL_KEY,
+                    getModelOf(material).getModelData(
+                            filteredWorld,
+                            pos, material, ModelData.EMPTY)
+            );
+            return builder.with(WRAPPED_DATA_PROPERTY, wrappedDataMap);
+        }
     }
 
     private void gatherOcclusionData(BlockAndTintGetter world, BlockPos pos, BlockState state, BlockState material,
                                      OcclusionData occlusionData, ICopycatBlock copycatBlock) {
-        if (VirtualEmptyBlockGetter.is(world))
-            return;
         BlockPos.MutableBlockPos mutablePos = new BlockPos.MutableBlockPos();
         for (Direction face : Iterate.directions) {
             BlockPos.MutableBlockPos neighbourPos = mutablePos.setWithOffset(pos, face);
@@ -75,206 +206,99 @@ public class CopycatModelFabric extends ForwardingBakedModel implements CustomPa
         }
     }
 
-    @Override
-    public boolean isVanillaAdapter() {
-        return false;
-    }
+    protected @NotNull List<CopycatRenderContextBakedQuad.CopycatBakedQuad> getQuads(BlockState state, @NotNull RandomSource rand, @NotNull ModelData data, RenderType renderType) {
 
-    @Override
-    public boolean useAmbientOcclusion() {
-        return !disableAO && super.useAmbientOcclusion();
-    }
+        prepareModelCore(state, rand, data);
 
-    @SuppressWarnings("deprecation")
-    @Override
-    public void emitBlockQuads(BlockAndTintGetter blockView, BlockState state, BlockPos pos, Supplier<RandomSource> randomSupplier, RenderContext context) {
-        Map<String, BlockState> materials;
-        Map<String, Object> remainingDataMap;
-        if (blockView instanceof RenderAttachedBlockView attachmentView) {
-            Object attachment = attachmentView.getBlockEntityRenderAttachment(pos);
-            if (attachment instanceof BlockState material1) {
-                materials = Map.of(MATERIAL_KEY, material1);
-                remainingDataMap = Map.of();
-            } else if (attachment instanceof Pair<?, ?> pair && pair.getSecond() instanceof BlockState material2) {
-                materials = Map.of(MATERIAL_KEY, material2);
-                if (pair.getFirst() != null)
-                    remainingDataMap = Map.of(MATERIAL_KEY, pair.getFirst());
-                else
-                    remainingDataMap = Map.of();
-            } else if (attachment instanceof Map<?, ?> mats) {
-                synchronized (attachment) {
-                    materials = new HashMap<>();
-                    remainingDataMap = new HashMap<>();
-                    for (Map.Entry<?, ?> entry : mats.entrySet()) {
-                        if (entry.getValue() instanceof Pair<?, ?> pair && pair.getSecond() instanceof BlockState material3) {
-                            materials.put((String) entry.getKey(), material3);
-                            remainingDataMap.put((String) entry.getKey(), pair.getFirst());
-                        } else if (entry.getValue() instanceof BlockState material4) {
-                            materials.put((String) entry.getKey(), material4);
-                        }
-                    }
-                }
-            } else {
-                materials = new HashMap<>();
-                remainingDataMap = new HashMap<>();
-            }
-        } else {
-            materials = new HashMap<>();
-            remainingDataMap = new HashMap<>();
-        }
-        final boolean isVirtual = VirtualEmptyBlockGetter.is(blockView);
-
+        List<CopycatRenderContextBakedQuad.CopycatBakedQuad> allQuads = new ArrayList<>();
+        Map<String, BlockState> materials = getMaterials(data);
+        Map<String, OcclusionData> occlusionDataMap = getOcclusion(data);
+        Map<String, ModelData> wrappedDataMap = getWrappedData(data);
+        final boolean isVirtual = VirtualRenderHelper.isVirtual(data);
         for (CopycatModelCore.ModelEntry entry : entries) {
             BlockState material = entry.materialMapper().map(state, materials.get(entry.key()));
 
-            if (material == null && entry.type().useCopycatLogic()) {
-                // Don't skip rendering if the world is empty since we might be rendering a placement helper
+            if (entry.type().onlyWhenVirtual() && !isVirtual)
+                continue;
+            if (entry.type().useCopycatLogic() && material == null) {
                 if (materials.isEmpty() && isVirtual) {
                     material = AllBlocks.COPYCAT_BASE.getDefaultState();
                 } else continue;
             }
-            if (entry.type().onlyWhenVirtual() && !isVirtual)
-                continue;
 
-            Object remainingData = remainingDataMap.get(entry.key());
-            prepareModelCore(blockView, state, pos, randomSupplier, material, remainingData);
+            BakedModel model = getModelForEntry(entry, state, material);
+            if (model == null) continue;
+
+            BlockState wrappedState = state;
+            ModelData wrappedData = data;
             if (entry.type().useCopycatLogic()) {
-                OcclusionData occlusionData = new OcclusionData();
-
-                // fabric: If it is the default state do not push transformations, will cause issues with GhostBlockRenderer
-                boolean shouldTransform = !material.equals(AllBlocks.COPYCAT_BASE.getDefaultState());
-                // fabric: need to change the default render material
-                if (shouldTransform)
-                    context.pushTransform(MaterialFixer.create(material));
-
-                BlockAndTintGetter renderWorld;
-                if (state.getBlock() instanceof IMultiStateCopycatBlock multiStateBlock) {
-                    Vec3i inner = multiStateBlock.getVectorFromProperty(state, entry.key());
-                    boolean enableCT = !(blockView.getBlockEntity(pos) instanceof IMultiStateCopycatBlockEntity multiStateBE) || multiStateBE.isCTEnabled();
-                    ScaledBlockAndTintGetter scaledWorld = ScaledBlockAndTintGetterFabric.create(isVirtual, entry.key(), remainingData, blockView, pos, inner, multiStateBlock.vectorScale(state), p -> true);
-                    renderWorld = ScaledBlockAndTintGetterFabric.create(isVirtual, entry.key(), remainingData, blockView, pos, inner, multiStateBlock.vectorScale(state),
-                            targetPos -> {
-                                if (!enableCT) return false;
-                                return multiStateBlock.canConnectTexturesToward(entry.key(), scaledWorld, pos, targetPos, state);
-                            });
-                    gatherOcclusionData(scaledWorld, pos, state, material, occlusionData, multiStateBlock);
-                } else if (state.getBlock() instanceof ICopycatBlock copycatBlock) {
-                    gatherOcclusionData(blockView, pos, state, material, occlusionData, copycatBlock);
-                    renderWorld = FilteredBlockAndTintGetterFabric.create(isVirtual, remainingData, blockView, pos, t -> {
-                        BlockEntity be = blockView.getBlockEntity(pos);
-                        if (be instanceof ICopycatBlockEntity ctbe)
-                            if (!ctbe.isCTEnabled())
-                                return false;
-                        return copycatBlock.canConnectTexturesToward(blockView, pos, t, state);
-                    });
-                } else {
-                    renderWorld = WorldWithRenderData.create(isVirtual, blockView, remainingData, pos);
-                }
-
-                BakedModel model = getModelForEntry(entry, state, material);
-                if (model == null) continue;
-
-                // Use a mesh to defer quad emission since quads cannot be emitted inside a transform
-                MeshBuilder meshBuilder = Objects.requireNonNull(RendererAccess.INSTANCE.getRenderer()).meshBuilder();
-                QuadEmitter emitter = meshBuilder.getEmitter();
-
-                List<MutableQuadView> quads = new ArrayList<>();
-
-                context.pushTransform(quad -> {
-                    if (entry.part() == null) {
-                        emitter.copyFrom(quad);
-                        emitter.emit();
-                    } else {
-                        MutableQuadView newQuad = IntermediateMutableQuadView.create();
-                        newQuad.copyFrom(quad);
-                        quads.add(newQuad);
-                    }
-                    return false;
-                });
-                // provide the original material to the model instead of the mapped material so that CT works and treats the mapped material as the unmapped one
-                BlockState originalMaterial = materials.get(entry.key());
-                if (originalMaterial == null)
-                    originalMaterial = AllBlocks.COPYCAT_BASE.getDefaultState();
-                model.emitBlockQuads(renderWorld, originalMaterial, pos, randomSupplier, context);
-                context.popTransform();
-
-                CopycatRenderContextFabric copycatContext = new CopycatRenderContextFabric(quads, emitter, entry.key());
-                entry.part().emitCopycatQuads(entry.key(), state, copycatContext, material);
-
-                context.pushTransform(quad -> {
-                    if (occlusionData.isOccluded(quad.cullFace()))
-                        return false;
-                    // Set cull face to null after culling to avoid interference from sodium
-                    quad.cullFace(null);
-                    return true;
-                });
-                meshBuilder.build().outputTo(context.getEmitter());
-                context.popTransform();
-
-                // fabric: pop the material changer transform
-                if (shouldTransform)
-                    context.popTransform();
-            } else {
-                BakedModel model = getModelForEntry(entry, state, material);
-                if (model == null) continue;
-
-                if (entry.part() == null) {
-                    model.emitBlockQuads(blockView, state, pos, randomSupplier, context);
+                wrappedState = material;
+                wrappedData = wrappedDataMap.get(entry.key());
+                if (wrappedData == null)
+                    wrappedData = ModelData.EMPTY;
+            }
+            if (renderType != null) {
+                if (!model.getRenderTypes(wrappedState, rand, wrappedData).contains(renderType))
                     continue;
+            }
+            if (VirtualRenderHelper.isVirtual(wrappedData) != isVirtual) {
+                wrappedData = ModelDataUtils.mergeData(wrappedData, VirtualRenderHelper.VIRTUAL_DATA).build();
+            }
+
+            List<CopycatRenderContextBakedQuad.CopycatBakedQuad> quads = new ArrayList<>();
+            for (Direction side : Iterate.directions) {
+                List<BakedQuad> templateQuads = model.getQuads(wrappedState, side, rand, wrappedData, renderType);
+                for (BakedQuad templateQuad : templateQuads) {
+                    quads.add(new CopycatRenderContextBakedQuad.CopycatBakedQuad(templateQuad, side, entry.key()));
                 }
+            }
+            List<BakedQuad> templateQuads = model.getQuads(wrappedState, null, rand, wrappedData, renderType);
+            for (BakedQuad templateQuad : templateQuads) {
+                quads.add(new CopycatRenderContextBakedQuad.CopycatBakedQuad(templateQuad, null, entry.key()));
+            }
 
-                // Use a mesh to defer quad emission since quads cannot be emitted inside a transform
-                MeshBuilder meshBuilder = Objects.requireNonNull(RendererAccess.INSTANCE.getRenderer()).meshBuilder();
-                QuadEmitter emitter = meshBuilder.getEmitter();
+            List<CopycatRenderContextBakedQuad.CopycatBakedQuad> croppedQuads = getCroppedQuads(entry, state, quads, material);
 
-                List<MutableQuadView> quads = new ArrayList<>();
-                context.pushTransform(quad -> {
-                    MutableQuadView newQuad = IntermediateMutableQuadView.create();
-                    newQuad.copyFrom(quad);
-                    quads.add(newQuad);
-                    return false;
-                });
-                model.emitBlockQuads(blockView, state, pos, randomSupplier, context);
-                context.popTransform();
+            OcclusionData occlusionData = occlusionDataMap.get(entry.key());
+            for (CopycatRenderContextBakedQuad.CopycatBakedQuad croppedQuad : croppedQuads) {
+                if (occlusionData != null && occlusionData.isOccluded(croppedQuad.cullFace))
+                    continue;
 
-                CopycatRenderContextFabric copycatContext = new CopycatRenderContextFabric(quads, emitter, entry.key());
-                entry.part().emitCopycatQuads(entry.key(), state, copycatContext, material);
+                // Copycat quads are already culled. Set it to null to avoid interference from sodium
+                if (entry.type().useCopycatLogic())
+                    croppedQuad.cullFace = null;
 
-                meshBuilder.build().outputTo(context.getEmitter());
+                allQuads.add(croppedQuad);
             }
         }
-    }
 
-    protected void prepareModelCore(BlockAndTintGetter blockView, BlockState state, BlockPos pos, Supplier<RandomSource> randomSupplier, BlockState material, Object renderAttachmentData) {
-        core.prepareForRender();
+        return allQuads;
     }
 
     @Override
-    public TextureAtlasSprite getParticleIcon(Object data) {
-        if (data instanceof BlockState state) {
-            BlockState material = getMaterial(state);
-            if (!material.is(AllBlocks.COPYCAT_BASE.get()))
-                return getIcon(getModelOf(material), null);
-        } else if (data instanceof Pair<?, ?> pair && pair.getSecond() instanceof BlockState material) {
-            if (!material.is(AllBlocks.COPYCAT_BASE.get()))
-                return getIcon(getModelOf(material), pair.getFirst());
-        } else if (data instanceof Map<?, ?> mats) {
-            for (Map.Entry<?, ?> entry : mats.entrySet()) {
-                if (entry.getValue() instanceof Pair<?, ?> pair && pair.getSecond() instanceof BlockState material3) {
-                    if (!material3.is(AllBlocks.COPYCAT_BASE.get()))
-                        return getIcon(getModelOf(material3), pair.getFirst());
-                } else if (entry.getValue() instanceof BlockState material4) {
-                    if (!material4.is(AllBlocks.COPYCAT_BASE.get()))
-                        return getIcon(getModelOf(material4), null);
-                }
-            }
+    public @NotNull List<BakedQuad> getQuads(BlockState state, Direction side, @NotNull RandomSource rand, @NotNull ModelData data, RenderType renderType) {
+        List<CopycatRenderContextBakedQuad.CopycatBakedQuad> templateQuads = renderSession.get().getQuads(state, rand, data, renderType);
+        List<BakedQuad> quads = new ArrayList<>();
+        for (CopycatRenderContextBakedQuad.CopycatBakedQuad quad : templateQuads) {
+            if (side != quad.cullFace)
+                continue;
+            quads.add(quad.toBakedQuad());
         }
-        return getIcon(getModelOf(AllBlocks.COPYCAT_BASE.getDefaultState()), null);
+        return quads;
+    }
+
+    private List<CopycatRenderContextBakedQuad.CopycatBakedQuad> getCroppedQuads(CopycatModelCore.ModelEntry entry, BlockState state, List<CopycatRenderContextBakedQuad.CopycatBakedQuad> templateQuads, BlockState material) {
+        if (entry.part() == null)
+            return templateQuads;
+        List<CopycatRenderContextBakedQuad.CopycatBakedQuad> quads = new ArrayList<>();
+        CopycatRenderContextBakedQuad context = new CopycatRenderContextBakedQuad(templateQuads, quads, entry.key());
+        entry.part().emitCopycatQuads(entry.key(), state, context, material);
+        return quads;
     }
 
     public BakedModel getModelForEntry(CopycatModelCore.ModelEntry entry, BlockState state, BlockState material) {
         if (entry.model() == null)
-            return wrapped;
+            return originalModel;
         else {
             if (core.colorize && state.getBlock() instanceof IMultiStateCopycatBlock multiState && AllBlocks.COPYCAT_BASE.has(material)) {
                 material = CCBlocks.COPYCAT_BASE.getDefaultState().setValue(BASE_TYPE, multiState.getColorIndex(entry.key()) % BASE_TYPE_COUNT);
@@ -283,14 +307,44 @@ public class CopycatModelFabric extends ForwardingBakedModel implements CustomPa
         }
     }
 
-    public static TextureAtlasSprite getIcon(BakedModel model, @Nullable Object data) {
-        if (model instanceof CustomParticleIconModel particleIconModel)
-            return particleIconModel.getParticleIcon(data);
-        return model.getParticleIcon();
+    protected void prepareModelCore(@NotNull BlockState state, @NotNull RandomSource rand, @NotNull ModelData data) {
+        core.prepareForRender();
     }
 
-    public static BlockState getMaterial(BlockState material) {
+    @Override
+    public @NotNull TextureAtlasSprite getParticleIcon(@NotNull ModelData data) {
+        @NotNull Map<String, BlockState> material = getMaterials(data);
+
+        if (material.isEmpty())
+            return super.getParticleIcon(data);
+
+        Map.Entry<String, BlockState> key = material.entrySet().stream()
+                .filter(s -> !s.getValue().is(AllBlocks.COPYCAT_BASE.get()))
+                .findFirst()
+                .orElse(material.entrySet().iterator().next());
+
+        ModelData wrappedData = getWrappedData(data).get(key.getKey());
+        return getModelOf(key.getValue()).getParticleIcon(wrappedData == null ? ModelData.EMPTY : wrappedData);
+    }
+
+    public static @NotNull BlockState getMaterial(ModelData data) {
+        BlockState material = data == null ? null : data.get(MATERIAL_PROPERTY);
         return material == null ? AllBlocks.COPYCAT_BASE.getDefaultState() : material;
+    }
+
+    public static @NotNull Map<String, BlockState> getMaterials(ModelData data) {
+        Map<String, BlockState> materials = data == null ? null : data.get(MATERIALS_PROPERTY);
+        return materials == null ? Map.of() : materials;
+    }
+
+    public static @NotNull Map<String, OcclusionData> getOcclusion(ModelData data) {
+        Map<String, OcclusionData> occlusions = data == null ? null : data.get(OCCLUSION_PROPERTY);
+        return occlusions == null ? Map.of() : occlusions;
+    }
+
+    public static @NotNull Map<String, ModelData> getWrappedData(ModelData data) {
+        Map<String, ModelData> wrappedData = data == null ? null : data.get(WRAPPED_DATA_PROPERTY);
+        return wrappedData == null ? Map.of() : wrappedData;
     }
 
     public static class OcclusionData {
@@ -309,23 +363,34 @@ public class CopycatModelFabric extends ForwardingBakedModel implements CustomPa
         }
     }
 
-    public record MaterialFixer(RenderMaterial materialDefault) implements RenderContext.QuadTransform {
-        @Override
-        public boolean transform(MutableQuadView quad) {
-            if (quad.material().blendMode() == BlendMode.DEFAULT) {
-                // default needs to be changed from the Copycat's default (cutout) to the wrapped material's default.
-                quad.material(materialDefault);
-            }
-            return true;
+    @FunctionalInterface
+    public interface Renderer {
+        List<CopycatRenderContextBakedQuad.CopycatBakedQuad> getQuads(BlockState state, @NotNull RandomSource rand, @NotNull ModelData data, RenderType renderType);
+    }
+
+    public static class RenderSession implements Renderer {
+        private final Renderer renderer;
+        private BlockState state = null;
+        private RandomSource rand = null;
+        private ModelData data = null;
+        private RenderType renderType = null;
+        private List<CopycatRenderContextBakedQuad.CopycatBakedQuad> result = null;
+
+        public RenderSession(Renderer renderer) {
+            this.renderer = renderer;
         }
 
-        public static MaterialFixer create(BlockState materialState) {
-            RenderType type = ItemBlockRenderTypes.getChunkRenderType(materialState);
-            BlendMode blendMode = BlendMode.fromRenderLayer(type);
-            MaterialFinder finder = Objects.requireNonNull(RendererAccess.INSTANCE.getRenderer()).materialFinder();
-            RenderMaterial renderMaterial = finder.blendMode(blendMode).find();
-            return new CopycatModelFabric.MaterialFixer(renderMaterial);
+        @Override
+        public List<CopycatRenderContextBakedQuad.CopycatBakedQuad> getQuads(BlockState state, @NotNull RandomSource rand, @NotNull ModelData data, RenderType renderType) {
+            if (Objects.equals(this.state, state) && this.rand == rand && this.data == data && this.renderType == renderType && this.result != null) {
+                return result;
+            }
+            this.state = state;
+            this.rand = rand;
+            this.data = data;
+            this.renderType = renderType;
+            this.result = renderer.getQuads(state, rand, data, renderType);
+            return result;
         }
     }
 }
-

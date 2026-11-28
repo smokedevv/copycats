@@ -1,5 +1,5 @@
 plugins {
-    id "com.github.johnrengelman.shadow" version "7.1.2"
+    id "com.gradleup.shadow" version "9.0.0"
     id 'me.modmuss50.mod-publish-plugin' version "2.2.0"
 }
 
@@ -7,7 +7,9 @@ useRenderDoc = useRenderDoc.toBoolean() & !ext.ci
 def renderdocPath = (project.findProperty('renderdocDir') ?: "C:/Program Files/RenderDoc").toString()
 def renderdocCmdExe = new File(renderdocPath, "renderdoccmd.exe")
 if (useRenderDoc && !renderdocCmdExe.exists()) {
-    throw new GradleException("RenderDoc not found at ${renderdocCmdExe} — please set -PrenderdocDir correctly")
+    // RenderDoc is optional - just disable it if not found
+    useRenderDoc = false
+    println("RenderDoc not found at ${renderdocCmdExe}, disabling RenderDoc integration")
 }
 
 loom {
@@ -15,7 +17,6 @@ loom {
     accessWidenerPath = common.loom.accessWidenerPath
     runs {
         client {
-            vmArg "-XX:+AllowEnhancedClassRedefinition"
             programArgs "--username=Dev"
             if (useRenderDoc) {
                 var renderDocDLL = new File(renderdocPath, "renderdoc.dll").toPath().toAbsolutePath()
@@ -23,7 +24,6 @@ loom {
             }
         }
         server {
-            vmArg "-XX:+AllowEnhancedClassRedefinition"
         }
         data {
             data()

@@ -1,6 +1,5 @@
 package com.copycatsplus.copycats.fabric.mixin.foundation.copycat.multistate;
 
-import com.copycatsplus.copycats.foundation.copycat.CopycatMaterialStore;
 import com.copycatsplus.copycats.foundation.copycat.ICopycatBlock;
 import com.copycatsplus.copycats.foundation.copycat.multistate.IMultiStateCopycatBlock;
 import com.copycatsplus.copycats.foundation.copycat.multistate.IMultiStateCopycatBlockEntity;
@@ -8,27 +7,33 @@ import com.copycatsplus.copycats.foundation.copycat.multistate.MaterialItemStora
 import com.copycatsplus.copycats.foundation.copycat.multistate.MultiStateCopycatBlock;
 import com.copycatsplus.copycats.content.copycat.cogwheel.CopycatCogWheelBlock;
 import com.simibubi.create.AllBlocks;
-import io.github.fabricators_of_create.porting_lib.block.*;
-import io.github.fabricators_of_create.porting_lib.enchant.EnchantmentBonusBlock;
+import com.simibubi.create.foundation.extension.IBlockExtension;
 import net.fabricmc.fabric.api.block.BlockPickInteractionAware;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.SpawnPlacements;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.ItemInteractionResult;
+import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.*;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.InteractionHand;
 import org.jetbrains.annotations.NotNull;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
@@ -49,31 +54,50 @@ import java.util.function.Function;
         MultiStateCopycatBlock.class,
         CopycatCogWheelBlock.class
 })
-public abstract class MultiStateCopycatBlockMixin extends Block implements IMultiStateCopycatBlock,
-        CustomFrictionBlock, CustomSoundTypeBlock, LightEmissiveBlock, ExplosionResistanceBlock,
-        BlockPickInteractionAware, CustomLandingEffectsBlock, CustomRunningEffectsBlock, EnchantmentBonusBlock,
-        ValidSpawnBlock {
+public abstract class MultiStateCopycatBlockMixin extends Block implements IMultiStateCopycatBlock, IBlockExtension, BlockPickInteractionAware {
 
     public MultiStateCopycatBlockMixin(Properties properties) {
         super(properties);
     }
 
     @Override
-    public SoundType getSoundType(BlockState state, LevelReader level, BlockPos pos, Entity entity) {
+    public BlockState mirror(BlockState state, Mirror mirror) {
+        return super.mirror(state, mirror);
+    }
+
+    @Override
+    public BlockState rotate(BlockState state, Rotation rotation) {
+        return super.rotate(state, rotation);
+    }
+
+    @Override
+    @Unique
+    public ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hitResult) {
+        return IMultiStateCopycatBlock.super.useItemOn(stack, state, level, pos, player, hand, hitResult);
+    }
+
+    @Override
+    @Unique
+    public InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hitResult) {
+        return IMultiStateCopycatBlock.super.useWithoutItem(state, level, pos, player, hitResult);
+    }
+
+    @Override
+    public SoundType getSoundType(BlockState state, LevelReader level, BlockPos pos, @Nullable Entity entity) {
         if (state.getBlock() instanceof IMultiStateCopycatBlock copycatBlock) {
             IMultiStateCopycatBlockEntity copycatBE = copycatBlock.getCopycatBlockEntity(level, pos);
             if (copycatBE == null)
                 return state.getSoundType();
             for (MaterialItemStorage.MaterialItem materialItem : copycatBE.getMaterialItemStorage().getAllMaterialItems()) {
                 if (materialItem.hasCustomMaterial()) {
-                    return maybeMaterialAs(level, pos, CustomSoundTypeBlock.class, materialItem.material(),
-                            (mat, soundTypeBlock) -> soundTypeBlock.getSoundType(mat, level, pos, entity),
+                    return maybeMaterialAs(level, pos, IBlockExtension.class, materialItem.material(),
+                            (mat, block) -> block.getSoundType(mat, level, pos, entity),
                             BlockStateBase::getSoundType
                     );
                 }
             }
-            return maybeMaterialAs(level, pos, CustomSoundTypeBlock.class, ICopycatBlock.getMaterial(level, pos),
-                    (mat, soundTypeBlock) -> soundTypeBlock.getSoundType(mat, level, pos, entity),
+            return maybeMaterialAs(level, pos, IBlockExtension.class, ICopycatBlock.getMaterial(level, pos),
+                    (mat, block) -> block.getSoundType(mat, level, pos, entity),
                     BlockStateBase::getSoundType
             );
         } else {
@@ -82,7 +106,7 @@ public abstract class MultiStateCopycatBlockMixin extends Block implements IMult
     }
 
     @Override
-    public float getFriction(BlockState state, LevelReader level, BlockPos pos, Entity entity) {
+    public float getFriction(BlockState state, LevelReader level, BlockPos pos, @Nullable Entity entity) {
         if (state.getBlock() instanceof IMultiStateCopycatBlock copycatBlock) {
             float bonus = 0f;
             int count = 0;
@@ -94,8 +118,8 @@ public abstract class MultiStateCopycatBlockMixin extends Block implements IMult
                 if (!copycatBlock.partExists(state, property)) continue;
                 BlockState mat = copycatBE.getMaterialItemStorage().getMaterialItem(property).material();
                 count++;
-                bonus += maybeMaterialAs(level, pos, CustomFrictionBlock.class, mat,
-                        (material, frictionBlock) -> frictionBlock.getFriction(material, level, pos, entity),
+                bonus += maybeMaterialAs(level, pos, IBlockExtension.class, mat,
+                        (material, block) -> block.getFriction(material, level, pos, entity),
                         (material) -> material.is(Blocks.AIR)
                                 ? super.getFriction()
                                 : material.getBlock().getFriction()
@@ -112,11 +136,16 @@ public abstract class MultiStateCopycatBlockMixin extends Block implements IMult
         if (state.getBlock() instanceof IMultiStateCopycatBlock copycatBlock) {
             AtomicInteger light = new AtomicInteger(0);
 
-            Map<String, BlockState> materials = CopycatMaterialStore.getMaterial(level, pos).right().orElse(null);
-            if (materials == null)
+            IMultiStateCopycatBlockEntity copycatBE = copycatBlock.getCopycatBlockEntity(level, pos);
+            if (copycatBE == null)
                 return state.getLightEmission();
-            materials.forEach((key, bs) -> {
-                light.accumulateAndGet(bs.getLightEmission(), Math::max);
+            copycatBE.getMaterialItemStorage().getAllMaterials().forEach(bs -> {
+                Block block = bs.getBlock();
+                if (block instanceof IBlockExtension ext) {
+                    light.accumulateAndGet(ext.getLightEmission(bs, level, pos), Math::max);
+                } else {
+                    light.accumulateAndGet(bs.getLightEmission(), Math::max);
+                }
             });
             return light.get();
         } else {
@@ -125,7 +154,7 @@ public abstract class MultiStateCopycatBlockMixin extends Block implements IMult
     }
 
     @Override
-    public float getExplosionResistance(BlockState state, BlockGetter level, BlockPos pos, Explosion explosion) {
+    public float getExplosionResistance(BlockState state, BlockGetter level, BlockPos pos, net.minecraft.world.level.Explosion explosion) {
         if (state.getBlock() instanceof IMultiStateCopycatBlock copycatBlock) {
             AtomicReference<Float> explosionResistance = new AtomicReference<>(0f);
 
@@ -133,11 +162,35 @@ public abstract class MultiStateCopycatBlockMixin extends Block implements IMult
             if (copycatBE == null)
                 return super.getExplosionResistance();
             copycatBE.getMaterialItemStorage().getAllMaterials().forEach(bs -> {
-                explosionResistance.accumulateAndGet(bs.getBlock().getExplosionResistance(), Math::max);
+                Block block = bs.getBlock();
+                if (block instanceof IBlockExtension ext) {
+                    explosionResistance.accumulateAndGet(ext.getExplosionResistance(bs, level, pos, explosion), Math::max);
+                } else {
+                    explosionResistance.accumulateAndGet(bs.getBlock().getExplosionResistance(), Math::max);
+                }
             });
             return explosionResistance.get();
         } else {
             return super.getExplosionResistance();
+        }
+    }
+
+    @Override
+    public net.minecraft.world.item.ItemStack getCloneItemStack(BlockState state, net.minecraft.world.phys.HitResult target, net.minecraft.world.level.LevelReader level, BlockPos pos, net.minecraft.world.entity.player.Player player) {
+        if (state.getBlock() instanceof IMultiStateCopycatBlock copycatBlock) {
+            String property = target == null
+                    ? null
+                    : copycatBlock.getPropertyFromInteraction(state, level, pos, target.getLocation(), target instanceof BlockHitResult blockHit ? blockHit.getDirection() : Direction.UP, true);
+            BlockState material = property == null ? ICopycatBlock.getMaterial(level, pos) : IMultiStateCopycatBlock.getMaterial(level, pos, property);
+            if (AllBlocks.COPYCAT_BASE.has(material) || player != null && player.isShiftKeyDown())
+                return new ItemStack((Block) copycatBlock);
+            return maybeMaterialAs(
+                    level, pos, IBlockExtension.class, material,
+                    (mat, block) -> block.getCloneItemStack(mat, target, level, pos, player),
+                    mat -> mat.getBlock().getCloneItemStack(level, pos, mat)
+            );
+        } else {
+            return new ItemStack(state.getBlock());
         }
     }
 
@@ -153,7 +206,7 @@ public abstract class MultiStateCopycatBlockMixin extends Block implements IMult
             return maybeMaterialAs(
                     level, pos, BlockPickInteractionAware.class, material,
                     (mat, block) -> block.getPickedStack(mat, level, pos, player, result),
-                    mat -> mat.getBlock().getCloneItemStack(level, pos, mat)
+                    mat -> mat.getBlock().getCloneItemStack((LevelReader) level, pos, mat)
             );
         } else {
             return new ItemStack(state.getBlock());
@@ -170,8 +223,8 @@ public abstract class MultiStateCopycatBlockMixin extends Block implements IMult
             if (copycatBE == null)
                 return false;
             BlockState mat = copycatBE.getMaterialItemStorage().getMaterialItem(property).material();
-            return maybeMaterialAs(level, pos, CustomLandingEffectsBlock.class,
-                    mat, (material, frictionBlock) -> frictionBlock.addLandingEffects(material, level, pos, material, entity, numberOfParticles),
+            return maybeMaterialAs(level, pos, IBlockExtension.class,
+                    mat, (material, block) -> block.addLandingEffects(material, level, pos, material, entity, numberOfParticles),
                     (material) -> false);
         } else {
             return false;
@@ -188,8 +241,8 @@ public abstract class MultiStateCopycatBlockMixin extends Block implements IMult
             if (copycatBE == null)
                 return false;
             BlockState mat = copycatBE.getMaterialItemStorage().getMaterialItem(property).material();
-            return maybeMaterialAs(level, pos, CustomRunningEffectsBlock.class,
-                    mat, (material, frictionBlock) -> frictionBlock.addRunningEffects(material, level, pos, entity),
+            return maybeMaterialAs(level, pos, IBlockExtension.class,
+                    mat, (material, block) -> block.addRunningEffects(material, level, pos, entity),
                     (material) -> false);
         } else {
             return false;
@@ -208,23 +261,22 @@ public abstract class MultiStateCopycatBlockMixin extends Block implements IMult
                     .getMaterialItemStorage()
                     .getAllMaterials()
                     .forEach(mat -> {
-                        bonus.accumulateAndGet(
-                                maybeMaterialAs(level, pos, EnchantmentBonusBlock.class, mat,
-                                        (material, enchantmentBlock) -> enchantmentBlock.getEnchantPowerBonus(material, level, pos),
-                                        (material) -> material.is(BlockTags.ENCHANTMENT_POWER_PROVIDER) ? 1f : 0f
-                                ),
-                                Float::max
-                        );
+                        Block block = mat.getBlock();
+                        if (block instanceof IBlockExtension ext) {
+                            bonus.accumulateAndGet(
+                                    ext.getEnchantPowerBonus(mat, level, pos),
+                                    Float::max
+                            );
+                        } else {
+                            bonus.accumulateAndGet(
+                                    mat.is(BlockTags.ENCHANTMENT_POWER_PROVIDER) ? 1f : 0f,
+                                    Float::max
+                            );
+                        }
                     });
             return bonus.get();
         }
         return state.is(BlockTags.ENCHANTMENT_POWER_PROVIDER) ? 1f : 0f;
-    }
-
-    @Override
-    public boolean isValidSpawn(BlockState state, BlockGetter level, BlockPos pos, SpawnPlacements.Type type,
-                                EntityType<?> entityType) {
-        return false;
     }
 
     @Override

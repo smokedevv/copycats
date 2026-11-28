@@ -6,12 +6,12 @@ import com.copycatsplus.copycats.utility.LogicalSidedProvider;
 import com.copycatsplus.copycats.utility.Platform;
 import com.copycatsplus.copycats.network.CCPackets;
 import com.copycatsplus.copycats.network.ConfigSyncPacket;
-import com.simibubi.create.foundation.config.ui.ConfigScreen;
-import com.simibubi.create.foundation.config.ui.SubMenuConfigScreen;
+import net.createmod.catnip.config.ui.ConfigScreen;
+import net.createmod.catnip.config.ui.SubMenuConfigScreen;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
-import net.minecraftforge.fml.config.ModConfig;
+import net.neoforged.fml.config.ModConfig;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -29,7 +29,7 @@ public class SubMenuConfigScreenMixin {
     private void saveChangesAndRefresh(CallbackInfo ci) {
         if (ConfigScreen.modID.equals(Copycats.MODID)) {
             if (FabricLoader.getInstance().getEnvironmentType() == EnvType.SERVER || FabricLoader.getInstance().getEnvironmentType() == EnvType.CLIENT && Minecraft.getInstance().hasSingleplayerServer())
-                LogicalSidedProvider.WORKQUEUE.get(Platform.Environment.SERVER).submit(() -> CCPackets.PACKETS.sendTo(PlayerSelection.all(), new ConfigSyncPacket(CCConfigs.common().getSyncConfig(), ModConfig.Type.COMMON)));
+                LogicalSidedProvider.WORKQUEUE.get(Platform.Environment.SERVER).submit(() -> CCPackets.network().sendToAllClients(new ConfigSyncPacket(CCConfigs.common().getSyncConfig(), ModConfig.Type.COMMON)));
         }
     }
 }

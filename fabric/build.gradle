@@ -1,5 +1,5 @@
 plugins {
-    id "com.github.johnrengelman.shadow" version "7.1.2"
+    id "com.gradleup.shadow" version "9.0.0"
     id 'me.modmuss50.mod-publish-plugin' version "0.5.1"
 }
 
@@ -11,12 +11,9 @@ architectury {
 loom {
     runs {
         client {
-            vmArg "-XX:+AllowEnhancedClassRedefinition"
             vmArg "-Dsodium.checks.issue2561=false"
-            programArgs "--username=Dev"
         }
         server {
-            vmArg "-XX:+AllowEnhancedClassRedefinition"
         }
         create("datagen") {
             client()
@@ -47,27 +44,26 @@ dependencies {
 
     // Create Fabric - unofficial Fabric port by LeDok
     modImplementation("com.simibubi.create:Create:${create_fabric_version}")
-    // Ponder-Fabric
+        // Ponder-Fabric
     modApi("net.createmod.ponder:Ponder-Fabric-${minecraft_version}:${ponder_version}") {
-        exclude group: "dev.engine-room.flywheel", module: "flywheel-fabric-api-${minecraft_version}"
+        exclude group: "dev.engine_room.flywheel", module: "flywheel-fabric-api-${minecraft_version}"
     }
     modApi("fuzs.forgeconfigapiport:forgeconfigapiport-fabric:${config_port_version}")
     // Flywheel Fabric
     modApi("dev.engine-room.flywheel:flywheel-fabric-${minecraft_version}:${flywheel_fabric_version}")
 
-    modLocalRuntime("curse.maven:jade-324717:${jade_fabric_curse_id}")
+    //    modLocalRuntime("curse.maven:jade-324717:${jade_fabric_curse_id}")
     modLocalRuntime("mezz.jei:jei-${minecraft_version}-fabric:${jei_fabric_version}")
 
-    modImplementation("curse.maven:continuity-531351:${continuity_curse_version}")
+    //    modImplementation("curse.maven:continuity-531351:${continuity_curse_version}")
 //    modImplementation("blank:continuity-3.0.0:beta.6+1.20.1.build.105")
     modImplementation("curse.maven:athena-841890:${athena_fabric_curse_id}")
-    modImplementation("curse.maven:indium-459496:${indium_fabric_curse_id}")
     modLocalRuntime("maven.modrinth:sodium:${sodium_fabric_version}")
 //    modLocalRuntime("maven.modrinth:extended-cogwheels:${extended_cogwheels_fabric_version}")
     modLocalRuntime("curse.maven:spark-361579:${spark_fabric_curse_id}")
     modCompileOnly("curse.maven:selene-499980:${moonlight_curse_fabric_id}")
     modCompileOnly("curse.maven:vertical-slabs-compat-724387:${vertical_slabs_curse_fabric_id}")
-    modImplementation("curse.maven:additional-placements-fabric-930469:${additionalplacements_fabric_curse_id}")
+//    modImplementation("curse.maven:additional-placements-fabric-930469:${additionalplacements_fabric_curse_id}")
 
     annotationProcessor(implementation(include("io.github.llamalad7:mixinextras-fabric:${mixin_extras_version}")))
 
@@ -84,9 +80,8 @@ sourceSets {
 processResources {
     inputs.property "version", project.version
 
-    filesMatching("fabric.mod.json") {
-        expand "version": project.version
-    }
+    // NOTE: the actual `${...}` substitution for fabric.mod.json is done by the root build.gradle,
+    // which runs Groovy template expansion over it. Nothing extra is needed here.
 }
 
 shadowJar {

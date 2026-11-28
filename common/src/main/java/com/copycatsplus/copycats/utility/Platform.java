@@ -25,6 +25,12 @@ public enum Platform {
         throw new AssertionError();
     }
 
+    @ApiStatus.Internal
+    @ExpectPlatform
+    public static NetworkHelper getNetworkHelper() {
+        throw new AssertionError();
+    }
+
     public enum Environment {
         CLIENT, SERVER;
 

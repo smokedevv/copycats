@@ -11,6 +11,9 @@ public class CopycatsClientImpl implements ClientModInitializer {
     public void onInitializeClient() {
         CopycatsClient.init();
 
+        // Register creative tabs on client - they're client-side only
+        CCCreativeTabsImpl.register();
+
         ServerChunkEvents.CHUNK_UNLOAD.register(CopycatsImpl::onChunkUnload);
         ServerWorldEvents.UNLOAD.register(CopycatsImpl::onLevelUnload);
     }

@@ -2,10 +2,12 @@ package com.copycatsplus.copycats.config.fabric;
 
 import com.copycatsplus.copycats.Copycats;
 import com.copycatsplus.copycats.config.*;
-import com.simibubi.create.foundation.config.ConfigBase;
-import fuzs.forgeconfigapiport.api.config.v2.ForgeConfigRegistry;
-import fuzs.forgeconfigapiport.api.config.v2.ModConfigEvents;
-import net.minecraftforge.fml.config.ModConfig;
+import net.createmod.catnip.config.ConfigBase;
+import net.neoforged.fml.config.ModConfig;
+import net.neoforged.neoforge.common.ModConfigSpec;
+import fuzs.forgeconfigapiport.fabric.api.neoforge.v4.NeoForgeConfigRegistry;
+import fuzs.forgeconfigapiport.fabric.api.neoforge.v4.NeoForgeModConfigEvents;
+import org.apache.commons.lang3.tuple.Pair;
 
 import java.util.Map;
 
@@ -13,15 +15,13 @@ public class CCConfigsImpl extends CCConfigs {
 
     public static void onLoad(ModConfig modConfig) {
         for (ConfigBase config : CONFIGS.values())
-            if (config.specification == modConfig
-                    .getSpec())
+            if (config.specification == modConfig.getSpec())
                 config.onLoad();
     }
 
     public static void onReload(ModConfig modConfig) {
         for (ConfigBase config : CONFIGS.values())
-            if (config.specification == modConfig
-                    .getSpec())
+            if (config.specification == modConfig.getSpec())
                 config.onReload();
     }
 
@@ -30,10 +30,10 @@ public class CCConfigsImpl extends CCConfigs {
         common = register(CCommon::new, ModConfig.Type.COMMON);
         server = register(CServer::new, ModConfig.Type.SERVER);
 
-        for (Map.Entry<ModConfig.Type, SyncConfigBase> pair : CONFIGS.entrySet())
-            ForgeConfigRegistry.INSTANCE.register(Copycats.MODID, pair.getKey(), pair.getValue().specification);
+        for (Map.Entry<ModConfig.Type, ConfigBase> pair : CONFIGS.entrySet())
+            NeoForgeConfigRegistry.INSTANCE.register(Copycats.MODID, pair.getKey(), pair.getValue().specification);
 
-        ModConfigEvents.loading(Copycats.MODID).register(CCConfigsImpl::onLoad);
-        ModConfigEvents.reloading(Copycats.MODID).register(CCConfigsImpl::onReload);
+        NeoForgeModConfigEvents.loading(Copycats.MODID).register(CCConfigsImpl::onLoad);
+        NeoForgeModConfigEvents.reloading(Copycats.MODID).register(CCConfigsImpl::onReload);
     }
 }
