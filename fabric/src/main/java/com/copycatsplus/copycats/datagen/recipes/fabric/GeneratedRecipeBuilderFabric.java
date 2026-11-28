@@ -154,15 +154,16 @@ public class GeneratedRecipeBuilderFabric implements GeneratedRecipeBuilder {
 
     @Override
     public GeneratedRecipe handleConditions(Consumer<RecipeOutput> recipe) {
-        return CopycatsRecipeProvider.register(consumer -> {
-            if (!recipeConditions.isEmpty()) {
-                // For Fabric, we use ResourceConditions with JSON conditions
-                // The conditions are checked at recipe load time
-                // For now, just accept the recipe (conditions are handled by Fabric's resource condition system)
-                recipe.accept(consumer);
-            } else {
-                recipe.accept(consumer);
+        return CopycatsRecipeProvider.register(output -> {
+            if (recipeConditions.isEmpty()) {
+                recipe.accept(output);
+                return;
             }
+
+            // Fabric API evaluates the "fabric:load_conditions" of a resource before it is loaded,
+            // so the recipe itself carries the conditions instead of being wrapped in a conditional
+            // recipe type. This is the counterpart of NeoForge's "neoforge:conditions".
+            recipe.accept(new ConditionalRecipeOutput(output, recipeConditions));
         });
     }
 
