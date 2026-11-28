@@ -1,6 +1,7 @@
 package com.copycatsplus.copycats.content.copycat.fence;
 
 import com.copycatsplus.copycats.CCBlockEntityTypes;
+import com.copycatsplus.copycats.content.copycat.wall.CopycatWallBlock;
 import com.copycatsplus.copycats.foundation.copycat.CCCopycatBlockEntity;
 import com.copycatsplus.copycats.foundation.copycat.ICopycatBlock;
 import com.copycatsplus.copycats.foundation.copycat.IStateType;
@@ -117,6 +118,23 @@ public class CopycatFenceBlock extends FenceBlock implements ICopycatBlock, IBE<
             if (state.getValue(PipeBlock.PROPERTY_BY_DIRECTION.get(direction))) return false;
         }
         return true;
+    }
+
+    /**
+     * Vanilla fences only reach other fences and fence gates, a wall is not among them. A copycat
+     * fence is expected to join a copycat wall though, so the connection is established here
+     * instead of relying on the vanilla rules.
+     * <p>
+     * The vanilla fence passes the face sturdiness of the neighbour in as the {@code isSturdy}
+     * argument and uses the result of this method as the value of the connection property, so
+     * returning {@code true} is enough to raise the arm towards the wall.
+     */
+    @Override
+    public boolean connectsTo(BlockState state, boolean isSturdy, Direction direction) {
+        if (state.getBlock() instanceof CopycatWallBlock) {
+            return true;
+        }
+        return super.connectsTo(state, isSturdy, direction);
     }
 
     @Override
