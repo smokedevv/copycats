@@ -178,13 +178,18 @@ contains `fabric-renderer-indigo 1.7.1` and **no** `sodium`.
   `FAILED during APPLY | was not applied`.
 - Recipes: Fabric **68** / NeoForge **68**, the `copycats:*` id lists are **identical**; all 68
   Fabric recipes and all 68 Fabric advancements carry `fabric:load_conditions`.
+- The 68 Fabric recipes were read and parsed by the loader — a `/reload` re-parses all of them with
+  the same **0** errors — and the `copycats:feature_enabled` condition evaluates to enabled for the
+  shipped configuration. Vanilla has no playerless recipe enumeration (`/recipe give` needs a player
+  target), so the last mile of this gate is the recipe book in a client.
 - The vendored Fabric data tree is **byte identical** to the NeoForge generated one (loot tables and
   tags, all eight tag namespaces).
 - The compiled `common` module contains **no** `DeferredHolder` reference any more.
 - The fence/wall connection was verified on a dedicated server through RCON: copycat fence
-  `east=true` towards a copycat wall, copycat wall `west=low` towards a copycat fence, while a
-  vanilla oak fence still does not join a copycat wall and a copycat fence still does not join a
-  vanilla cobblestone wall.
+  `east=true` towards a copycat wall and copycat wall `west=tall` towards a copycat fence (a connected
+  wall side is `low` or `tall`, `none` is the disconnected value), while a vanilla oak fence still does
+  not join a copycat wall, a copycat wall does not join a vanilla oak fence and a copycat fence does
+  not join a vanilla cobblestone wall. The fence↔fence and fence↔gate connections are unchanged.
 
 ## Known follow-ups (still open)
 
