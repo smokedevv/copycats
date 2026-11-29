@@ -20,20 +20,15 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.InteractionResult;
-import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.*;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.Mirror;
-import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import net.minecraft.world.InteractionHand;
 import org.jetbrains.annotations.NotNull;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
@@ -54,33 +49,26 @@ import java.util.function.Function;
         MultiStateCopycatBlock.class,
         CopycatCogWheelBlock.class
 })
-public abstract class MultiStateCopycatBlockMixin extends Block implements IMultiStateCopycatBlock, IBlockExtension, BlockPickInteractionAware {
+public abstract class MultiStateCopycatBlockMixin extends Block implements IBlockExtension, BlockPickInteractionAware {
 
     public MultiStateCopycatBlockMixin(Properties properties) {
         super(properties);
     }
 
-    @Override
-    public BlockState mirror(BlockState state, Mirror mirror) {
-        return super.mirror(state, mirror);
-    }
-
-    @Override
-    public BlockState rotate(BlockState state, Rotation rotation) {
-        return super.rotate(state, rotation);
-    }
-
-    @Override
-    @Unique
-    public ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hitResult) {
-        return IMultiStateCopycatBlock.super.useItemOn(stack, state, level, pos, player, hand, hitResult);
-    }
-
-    @Override
-    @Unique
-    public InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hitResult) {
-        return IMultiStateCopycatBlock.super.useWithoutItem(state, level, pos, player, hitResult);
-    }
+    /*
+     * useItemOn / useWithoutItem / rotate / mirror are deliberately NOT declared here.
+     *
+     * Every target of this mixin already implements IMultiStateCopycatBlock and provides its own
+     * (connected-texture aware) implementation of those four methods, so the mixin neither has to
+     * implement that interface nor to reference the methods at all. Declaring them would break the
+     * boot in two ways:
+     *   - as a remappable @Shadow, because Mixin rejects a remappable @Shadow in a mixin with more
+     *     than one target (MixinInfo$State#validateRemappables -> InvalidMixinException),
+     *   - as a @Unique stub, because Mixin then logs "Discarding @Unique public method ..." on
+     *     every single boot.
+     * Leaving them undeclared keeps the targets' own implementations in place, exactly as the
+     * discarded @Unique stubs did.
+     */
 
     @Override
     public SoundType getSoundType(BlockState state, LevelReader level, BlockPos pos, @Nullable Entity entity) {
@@ -323,6 +311,6 @@ public abstract class MultiStateCopycatBlockMixin extends Block implements IMult
 
     @Override
     public BlockState getAppearance(BlockState state, BlockAndTintGetter renderView, BlockPos pos, Direction side, @Nullable BlockState sourceState, @Nullable BlockPos sourcePos) {
-        return IMultiStateCopycatBlock.getAppearance(this, state, renderView, pos, side, sourceState, sourcePos);
+        return IMultiStateCopycatBlock.getAppearance((IMultiStateCopycatBlock) (Object) this, state, renderView, pos, side, sourceState, sourcePos);
     }
 }
