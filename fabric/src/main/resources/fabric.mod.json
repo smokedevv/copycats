@@ -9,8 +9,8 @@
     "smokedev1"
   ],
   "contact": {
-    "homepage": "https://github.com/copycats-plus/copycats",
-    "issues": "https://github.com/copycats-plus/copycats/issues"
+    "homepage": "https://github.com/smokedevv/copycats",
+    "issues": "https://github.com/smokedevv/copycats/issues"
   },
   "license": "${mod_license}",
   "icon": "copycats_icon.png",

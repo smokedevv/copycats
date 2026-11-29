@@ -125,7 +125,7 @@ tasks.publishMods.dependsOn(tasks.assemble)
 tasks.publishMods.mustRunAfter(tasks.build)
 
 publishMods {
-    changelog = "Check out the detailed changelog at https://github.com/copycats-plus/copycats/blob/multiloader/CHANGELOG.md"
+    changelog = "Check out the detailed changelog at https://github.com/smokedevv/copycats/blob/fabric-1.21.1-port/CHANGELOG.md"
     type = STABLE
     file = tasks.remapJar.archiveFile
     displayName = file.map { it.asFile.name.substring(0, it.asFile.name.lastIndexOf('.')) }
