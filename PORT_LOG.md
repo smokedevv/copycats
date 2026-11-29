@@ -314,6 +314,78 @@ contains `fabric-renderer-indigo 1.7.1` and **no** `sodium`.
 - Status: **queued**, not implemented. The variant is a fixed resource, so the material has to be
   stored per cat and the renderer has to draw the material's texture instead of the variant's.
 
+### L. Fabric startup crash: NeoForge's patched Minecraft leaked into the shared module
+
+- Symptom: the Fabric client died during startup, before the world was reachable:
+
+  ```
+  java.lang.RuntimeException: Could not execute entrypoint stage 'main' ...
+  Caused by: java.lang.NoClassDefFoundError: net/neoforged/neoforge/attachment/AttachmentHolder
+      at com.copycatsplus.copycats.CCBlocks.<clinit>(CCBlocks.java:243)
+      at com.copycatsplus.copycats.Copycats.init(Copycats.java:37)
+      at com.copycatsplus.copycats.fabric.CopycatsImpl.onInitialize(CopycatsImpl.java:19)
+  ```
+
+- Root cause: the shared module compiles against **NeoForge's patched** Minecraft, where `Entity`
+  and `BlockEntity` extend `net.neoforged.neoforge.attachment.AttachmentHolder`. The Architectury
+  transformer computes the stack map frames of the shared classes with ASM and resolves the common
+  superclass of two types through its **own** classpath (`ReadClasspathProviderImpl#provide`),
+  which keeps the **last** jar that provides a class name. NeoForge's patched Minecraft was the
+  last provider of `net/minecraft/**`, so ASM merged two unrelated vanilla types into their
+  nearest common ancestor — `AttachmentHolder` — and wrote that NeoForge-only type into the stack
+  map frames of the shared class files. The Fabric JVM verifier then aborted on the first class
+  that needed such a frame.
+- Fix: `common/build.gradle` hands the transformer an explicit `architectury.classpath` in which
+  the **Fabric/vanilla Minecraft is last** (the new `transformVanillaMinecraft` configuration,
+  published by `fabric/build.gradle`). `net/minecraft/**` therefore resolves against the vanilla
+  hierarchy, so the merge falls back to `java/lang/Object` — valid on both loaders — while
+  `net/neoforged/**` keeps resolving against NeoForge's patched Minecraft. The frames stay valid on
+  NeoForge because javac inserts a `checkcast` wherever a narrowed type is needed, and a
+  `checkcast` from `Object` is accepted.
+- The rebuilt Fabric jar contains **0** references to
+  `net/neoforged/neoforge/attachment/AttachmentHolder` (before the fix: 1 class) and **0**
+  references to `net/neoforged/neoforge/client/model/data/ModelData`. `WrappedRenderWorld` — the
+  only source of the `ModelData` reference — was NeoForge-only in practice and was moved out of
+  `common/` into `neoforge/`.
+- The Fabric jar references exactly **7** distinct `net/neoforged` types, all supplied by **Forge
+  Config API Port 21.1.x** on a Fabric runtime (`net/neoforged/fml/config/**` and
+  `net/neoforged/neoforge/common/ModConfigSpec**`).
+- `config_port_version` was pinned to the stale `8.0.0` — the 1.20.1-era **Forge**-flavoured API —
+  and is now `21.1.6`, the 1.21.1 **NeoForge**-flavoured API that
+  `fuzs.forgeconfigapiport.fabric.api.neoforge.v4` needs. `fabric.mod.json` now declares
+  `"forgeconfigapiport": ">=21.1.0"`.
+
+### M. Fabric entity-tick crash: a stub shadowed vanilla's `EntityTypeTest`
+
+- Symptom: with the startup crash fixed, the client reached the world and then died the moment an
+  entity was ticked:
+
+  ```
+  java.lang.NoSuchMethodError: 'java.lang.Class net.minecraft.class_5575.method_31794()'
+      at net.minecraft.class_5572.method_31762(class_5572.java:44)
+      ...
+  Description: Ticking entity
+  Entity Type: minecraft:zombie
+  ```
+
+- Root cause: `fabric/src/main/java/net/minecraft/world/level/entity/EntityTypeTest.java` was a
+  hand-written stub, added because `EntityTypeTest` was believed to be missing from 1.21.1. It is
+  **not** missing: both vanilla 1.21.1 and NeoForge 21.1.213 ship
+  `net.minecraft.world.level.entity.EntityTypeTest` with the same API (`forClass`, `forExactClass`,
+  `tryCast`, `getBaseClass`). The stub was packaged into the release jar, and Loom remapped it to
+  `net/minecraft/class_5575.class` — the **intermediary name of vanilla's own `EntityTypeTest`** —
+  so the mod's copy *shadowed* the vanilla class on the Fabric classpath. Vanilla's
+  `EntityTypeTest.getBaseClass()` (`method_31794`) does not exist on the stub, so every entity
+  lookup (`LevelReader.getEntities`, `method_18023`) died with `NoSuchMethodError`.
+- Fix: the stub was deleted. The two Fabric classes that used it (`ScaledBlockAndTintGetterFabric`,
+  `FilteredBlockAndTintGetterFabric`) import the real vanilla class — same package, so the import
+  is unchanged — and their
+  `getEntities(EntityTypeTest<Entity, T>, AABB, Predicate<? super T>)` override now binds to
+  vanilla `LevelReader#method_18023`.
+- The Fabric jar now **references** `net/minecraft/class_5575` (vanilla's `EntityTypeTest`) in the
+  `method_18023` descriptor and **packages no copy of it** — the two states that were mixed up
+  before.
+
 ### Gates
 
 - `grep -rl "porting_lib" fabric/src/generated common/src/generated` → empty
@@ -352,6 +424,11 @@ contains `fabric-renderer-indigo 1.7.1` and **no** `sodium`.
 - The remapped release jar carries intermediary names for the new shadows, which is the empirical
   proof that the `remap = false` → remapping switch of `CopycatPanelBlockMixin` is correct. The
   multi-target mixins carry no shadow at all any more.
+- The Fabric release jar packages **no** class under `net/minecraft/**` (0 entries) and the NeoForge
+  release jar likewise (0 entries). A packaged `net/minecraft/**` class shadows the real vanilla
+  class on the runtime classpath — this is how the `EntityTypeTest` stub broke entity ticking.
+- `:fabric:verifyNoNeoForgeLeaks` and `:fabric:verifyNoShadowedVanillaClasses` are wired into
+  `:fabric:check`, so both leak classes of bug fail the build instead of shipping.
 
 ## Known follow-ups (still open)
 
