@@ -34,9 +34,21 @@ configurations {
     compileClasspath.extendsFrom common
     runtimeClasspath.extendsFrom common
     developmentFabric.extendsFrom common
+
+    // Publishes the *vanilla* Minecraft to the shared module. The shared module compiles against
+    // NeoForge's patched Minecraft, and the Architectury transformer resolves class hierarchies
+    // against the shared module's compile classpath - which would leak NeoForge-only types into
+    // the Fabric class files. See :common/build.gradle for the full explanation.
+    vanillaMinecraft {
+        canBeResolved = true
+        canBeConsumed = true
+    }
 }
 
 dependencies {
+    // The vanilla Minecraft of this (Fabric) platform, consumed by :common for the transform.
+    vanillaMinecraft files(loom.getNamedMinecraftJars())
+
     modImplementation "net.fabricmc:fabric-loader:${fabric_loader_version}"
     modApi "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
 
@@ -139,4 +151,64 @@ publishMods {
     }
 
     dryRun = Boolean.parseBoolean(doDryRun)
+}
+
+// Objective regression gate for the Fabric jar.
+//
+// The shared module compiles against NeoForge's *patched* Minecraft, where BlockEntity and Entity
+// extend net.neoforged.neoforge.attachment.AttachmentHolder. When the Architectury transformer
+// resolves the class hierarchy against that patched jar, ASM merges unrelated vanilla types into
+// their nearest common ancestor - AttachmentHolder - and writes that NeoForge-only type into the
+// stack map frames of the shared classes. The Fabric JVM verifier then aborts the client at startup
+// with
+//   NoClassDefFoundError: net/neoforged/neoforge/attachment/AttachmentHolder
+// at CCBlocks.<clinit>.
+// See :common/build.gradle for the classpath ordering that prevents this.
+//
+// Everything the Fabric build may legitimately reference from NeoForge comes from Forge Config API
+// Port, which supplies the config API as net/neoforged/fml/config/** and
+// net/neoforged/neoforge/common/ModConfigSpec**. Any other NeoForge type in the jar is a leak that
+// would blow up on a Fabric runtime, so the build fails on it.
+tasks.register('verifyNoNeoForgeLeaks') {
+    group = 'verification'
+    description = 'Fails the build if the Fabric jar references a NeoForge-only type.'
+
+    def remapJarTask = tasks.named('remapJar')
+    dependsOn remapJarTask
+    inputs.file(remapJarTask.flatMap { it.archiveFile })
+
+    // Types that Forge Config API Port (21.1.x) provides on a Fabric runtime.
+    def fcpProvided = [
+            'net/neoforged/fml/config/',
+            'net/neoforged/neoforge/common/ModConfigSpec',
+            'net/neoforged/neoforge/common/TranslatableEnum'
+    ]
+
+    doLast {
+        def jar = remapJarTask.get().archiveFile.get().asFile
+        def offenders = new TreeSet<String>()
+        new java.util.zip.ZipFile(jar).withCloseable { zip ->
+            zip.entries().each { entry ->
+                if (!entry.name.endsWith('.class')) return
+                // ISO-8859-1 maps every byte to one char, so the ASCII type names survive verbatim.
+                def text = new String(zip.getInputStream(entry).bytes, 'ISO-8859-1')
+                def matcher = text =~ 'net/neoforged/[A-Za-z0-9/$_]+'
+                while (matcher.find()) {
+                    def type = matcher.group(0)
+                    if (!fcpProvided.any { type.startsWith(it) }) {
+                        offenders.add("${entry.name} -> ${type}")
+                    }
+                }
+            }
+        }
+        if (!offenders.isEmpty()) {
+            throw new GradleException("The Fabric jar references NeoForge-only types that do not exist on a Fabric runtime:\n  "
+                    + offenders.join('\n  '))
+        }
+        logger.lifecycle("verifyNoNeoForgeLeaks: OK - ${jar.name} references no NeoForge-only type.")
+    }
+}
+
+tasks.named('check') {
+    dependsOn 'verifyNoNeoForgeLeaks'
 }

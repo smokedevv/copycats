@@ -1,4 +1,4 @@
-package com.copycatsplus.copycats.foundation.copycat.model.kinetic;
+package com.copycatsplus.copycats.foundation.copycat.model.kinetic.neoforge;
 
 
 import com.copycatsplus.copycats.foundation.copycat.ICopycatBlockEntity;

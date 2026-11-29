@@ -6,10 +6,38 @@ loom {
     accessWidenerPath = file("src/main/resources/copycats.accesswidener")
 }
 
+configurations {
+    // The Architectury transformer resolves class hierarchies against this configuration when it
+    // exists, and falls back to `compileClasspath` otherwise (ArchitectPluginExtension#getCompileClasspath).
+    //
+    // It holds everything the shared module compiles against. The *order* of that classpath
+    // matters and is corrected before it reaches the transformer - see "transformerClasspath"
+    // at the bottom of this file.
+    architecturyTransformerClasspath {
+        canBeResolved = true
+        canBeConsumed = true
+    }
+
+    // The Fabric platform's Minecraft on its own, so that it can be moved to the very end of the
+    // transformer classpath.
+    transformVanillaMinecraft {
+        canBeResolved = true
+        canBeConsumed = true
+    }
+}
+
 dependencies {
     // We depend on fabric loader here to use the fabric @Environment annotations and get the mixin dependencies
     // Do NOT use other classes from fabric loader
     neoForge "net.neoforged:neoforge:${neoforge_version}"
+
+    // The transformer resolves class hierarchies against its own classpath, and it keeps the
+    // *last* occurrence of a class name (ReadClasspathProviderImpl#provide). The Fabric Minecraft
+    // therefore has to end up after NeoForge's patched one - see the classpath reordering below.
+    architecturyTransformerClasspath files(
+            configurations.compileClasspath.filter { !it.name.contains("minecraft-merged") })
+    architecturyTransformerClasspath project(path: ":fabric", configuration: "vanillaMinecraft")
+    transformVanillaMinecraft project(path: ":fabric", configuration: "vanillaMinecraft")
 
     // Compile against Create Fabric in common
     // beware of differences across platforms!
@@ -47,4 +75,38 @@ dependencies {
     modCompileOnly("fuzs.diagonalblocks:diagonalblocks-common:${diagonal_mods_version}")
 
     annotationProcessor(implementation("io.github.llamalad7:mixinextras-common:${mixin_extras_version}"))
+}
+
+// The transformer classpath with the Fabric Minecraft moved to the very end.
+def transformerClasspath = { proj ->
+    def vanilla = proj.configurations.getByName('transformVanillaMinecraft').files
+    def ordered = new LinkedHashSet(proj.configurations.getByName('architecturyTransformerClasspath').files)
+    ordered.removeAll(vanilla)
+    ordered.addAll(vanilla)
+    return ordered
+}
+
+// The Architectury transformer computes stack map frames with ASM, and it resolves the common
+// superclass of two types through its own classpath. It keeps the *last* jar that provides a
+// given class name (ReadClasspathProviderImpl#provide), and the classpath order is the order of
+// the `architectury.classpath` property (Transform#getClasspath).
+//
+// The shared module compiles against NeoForge's *patched* Minecraft, where Entity and BlockEntity
+// extend net.neoforged.neoforge.attachment.AttachmentHolder. With that jar last on the classpath,
+// ASM merged two unrelated vanilla types into their nearest common ancestor - AttachmentHolder -
+// and wrote that NeoForge-only type into the shared class files. The Fabric JVM verifier then died
+// with
+//   NoClassDefFoundError: net/neoforged/neoforge/attachment/AttachmentHolder
+// at CCBlocks.<clinit>.
+//
+// Moving the Fabric Minecraft to the very end makes it the last provider of net/minecraft/**, so
+// the merge falls back to java/lang/Object - valid on both loaders - while net/neoforged/** keeps
+// resolving against NeoForge's patched Minecraft, which the shared module still needs.
+tasks.withType(dev.architectury.plugin.TransformingTask).configureEach { t ->
+    t.getProperties().set(providers.provider {
+        def architecturyExtension = t.project.extensions.getByName('architectury')
+        def properties = new LinkedHashMap(architecturyExtension.properties(t.getPlatform()))
+        properties['architectury.classpath'] = transformerClasspath(t.project).join(File.pathSeparator)
+        properties
+    })
 }

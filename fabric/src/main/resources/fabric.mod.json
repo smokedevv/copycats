@@ -39,7 +39,8 @@
   "depends": {
     "fabricloader": ">=0.19.3",
     "minecraft": "~1.21.1",
-    "create": ">=6.0.11-fabric.17"
+    "create": ">=6.0.11-fabric.17",
+    "forgeconfigapiport": ">=21.1.0"
   },
   "custom": {
     "loom:injected_interfaces": {

@@ -1,7 +1,6 @@
 package com.copycatsplus.copycats.foundation.copycat.model.kinetic.neoforge;
 
 import com.copycatsplus.copycats.foundation.copycat.ICopycatBlockEntity;
-import com.copycatsplus.copycats.foundation.copycat.model.kinetic.WrappedRenderWorld;
 import com.copycatsplus.copycats.utility.neoforge.ModelDataUtils;
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.engine_room.flywheel.api.material.CardinalLightingMode;
