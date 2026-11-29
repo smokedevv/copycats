@@ -30,6 +30,7 @@ public class CCDatagen {
             BiConsumer<String, String> langConsumer = provider::add;
 
             provideDefaultLang("interface", langConsumer);
+            provideDefaultLang("tags", langConsumer);
             provideDefaultLang("tooltips", langConsumer);
             provideCharacteristicsLang(langConsumer);
         });
