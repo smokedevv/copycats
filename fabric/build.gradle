@@ -209,6 +209,38 @@ tasks.register('verifyNoNeoForgeLeaks') {
     }
 }
 
+// A mod jar that packages a class under net/minecraft/** shadows the real vanilla class on a
+// Fabric runtime - the game class loader resolves the mod's copy first. A hand-written stub of
+// net.minecraft.world.level.entity.EntityTypeTest shipped that way as net/minecraft/class_5575.class
+// and replaced vanilla's EntityTypeTest, so every entity lookup died with
+//   NoSuchMethodError: java.lang.Class net.minecraft.class_5575.method_31794()
+// The build fails if the Fabric jar packages any class under net/minecraft/**.
+tasks.register('verifyNoShadowedVanillaClasses') {
+    group = 'verification'
+    description = 'Fails the build if the Fabric jar packages a class under net/minecraft/**.'
+
+    def remapJarTask = tasks.named('remapJar')
+    dependsOn remapJarTask
+    inputs.file(remapJarTask.flatMap { it.archiveFile })
+
+    doLast {
+        def jar = remapJarTask.get().archiveFile.get().asFile
+        def shadowed = new TreeSet<String>()
+        new java.util.zip.ZipFile(jar).withCloseable { zip ->
+            zip.entries().each { entry ->
+                if (!entry.name.endsWith('.class')) return
+                if (entry.name.startsWith('net/minecraft/')) shadowed.add(entry.name)
+            }
+        }
+        if (!shadowed.isEmpty()) {
+            throw new GradleException("The Fabric jar packages classes under net/minecraft/**, which shadow the real vanilla classes on a Fabric runtime:\n  "
+                    + shadowed.join('\n  '))
+        }
+        logger.lifecycle("verifyNoShadowedVanillaClasses: OK - ${jar.name} packages no class under net/minecraft/**.")
+    }
+}
+
 tasks.named('check') {
     dependsOn 'verifyNoNeoForgeLeaks'
+    dependsOn 'verifyNoShadowedVanillaClasses'
 }
