@@ -36,8 +36,6 @@ public class CCCreativeTabsImpl extends CCCreativeTabs {
     }
 
     public static void register() {
-        LOGGER.info("Registering Copycats creative tabs on Fabric...");
-
         // Register creative tabs directly with vanilla registry on Fabric
         MAIN_TAB = CreativeModeTab.builder(CreativeModeTab.Row.TOP, 0)
                 .title(Component.translatable("itemGroup.copycats.main"))
@@ -67,9 +65,6 @@ public class CCCreativeTabsImpl extends CCCreativeTabs {
                 ResourceLocation.fromNamespaceAndPath(Copycats.MODID, "main"), MAIN_TAB).key();
         FUNCTIONAL_TAB_KEY = Registry.registerForHolder(BuiltInRegistries.CREATIVE_MODE_TAB,
                 ResourceLocation.fromNamespaceAndPath(Copycats.MODID, "functional"), FUNCTIONAL_TAB).key();
-
-        LOGGER.info("Registered Copycats creative tabs: MAIN_TAB={}, FUNCTIONAL_TAB={}",
-            MAIN_TAB_KEY, FUNCTIONAL_TAB_KEY);
     }
 
     // Search tab filtering - remove disabled items from search tab
