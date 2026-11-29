@@ -180,6 +180,140 @@ contains `fabric-renderer-indigo 1.7.1` and **no** `sodium`.
 - The connected textures are not involved: the particle uses the particle icon of the material
   itself, not the connected one.
 
+### F. The `Discarding @Unique` mixin warnings
+
+- Symptom: the log was full of lines like
+  `Discarding @Unique public method useItemOn in copycats.mixins.json:CopycatStepBlockMixin from mod copycats because it already exists in CopycatStepBlock`
+  — **146** of them in the Fabric client log, **84** in the NeoForge server log.
+- Root cause: those `@Unique` methods are **dead code**. Mixin discards a `@Unique` method *per
+  target* when the target already declares a method with the same signature, and **every** target of
+  **every** affected mixin did — so none of them was ever in effect. Upstream says the same about its
+  own stubs, in `neoforge/.../multistate/MultiStateCopycatBlockMixin.java`:
+  «The following overrides are just to make the compiler happy about this mixin class. They do not
+  actually overwrite the corresponding methods.»
+- First attempt (does not compile): the stubs were simply deleted. The mixin classes inherit the
+  **protected** vanilla methods (`useItemOn`, `useWithoutItem`, `mirror`, `rotate`) from
+  `BlockBehaviour`, while `ICopycatBlock` / `IMultiStateCopycatBlock` declare them **public** with a
+  default body — so javac rejects the inherited implementation:
+  «attempting to assign weaker access privileges; was public».
+- Fix (first attempt — correct for single-target mixins): the stubs were replaced by **`@Shadow`
+  declarations** of the same signatures (`useItemOn`, `useWithoutItem`, `mirror`, `rotate`,
+  `onLoad`). This is behaviour-neutral and warning-free:
+  - a shadow is resolved through the **same** `MixinTargetContext.findMethod` lookup that
+    `attachUniqueMethod` uses for a `@Unique` method — it binds to exactly the method whose
+    presence made Mixin discard the stub;
+  - a shadow is **not merged** into the target, so the target keeps its own implementation, exactly
+    as it did with the discarded stub;
+  - `conformVisibility` accepts a public shadow over a protected target method
+    (PUBLIC(3) ≥ PROTECTED(1)) and lowers the mixin method's visibility to the target's.
+  - The one exception is the **common** `CopycatBlockEntityMixin`: it implements
+    `ICopycatBlockEntity` directly and does not extend `SmartBlockEntity`, so there is no second
+    `onLoad()` default to conflict with and the stub was simply deleted. The **NeoForge** block
+    entity mixins extend `SmartBlockEntity`, whose NeoForge `IBlockEntityExtension.onLoad()`
+    default collides with `ICopycatBlockEntity.onLoad()` — «inherits unrelated defaults for
+    onLoad()» — and are resolved by the shadow.
+- **A shadow may not be remappable in a multi-target mixin.** `MixinInfo$State#validateRemappables`
+  only runs the check when the mixin has **more than one** target, and `validateRemappable` throws
+  `InvalidMixinException: Found a remappable @Shadow annotation on <method> in <mixin>` for every
+  shadow whose effective `remap` value is true (the default). Six of the mixins are multi-target —
+  the Fabric / NeoForge `CopycatBlockMixin` (16 / 17 targets), the Fabric / NeoForge
+  `MultiStateCopycatBlockMixin` (2 each) and the NeoForge `CopycatBlockEntityMixin` (5) and
+  `MultiStateCopycatBlockEntityMixin` (2) — and the dedicated server then refused to boot with one
+  `InvalidMixinException` per offending mixin.
+  The **release jar** breaks in exactly the same way: tiny-remapper rewrites the shadow *names* to
+  intermediary (`useItemOn` → `method_55765`) but leaves the `@Shadow` annotation **bare**, so its
+  effective `remap` value stays true and the validation fails in production too.
+- Fix (final): the four multi-target **block** mixins no longer declare the four methods at all and
+  no longer implement the copycat interface — **every target already implements `ICopycatBlock` /
+  `IMultiStateCopycatBlock` itself**, so the mixin was only re-adding an interface the target
+  already had. The targets keep their own `useItemOn` / `useWithoutItem` / `rotate` / `mirror`
+  implementations, exactly as they did with the discarded `@Unique` stubs, and Mixin has nothing
+  left to merge, shadow or discard. The two static helpers (`ICopycatBlock.getAppearance` /
+  `IMultiStateCopycatBlock.getAppearance`) take the interface as their first argument, so they are
+  called with an explicit `(ICopycatBlock) (Object) this` cast — at runtime the mixin instance *is*
+  the target instance.
+- The two multi-target **NeoForge block-entity** mixins keep a shadow, but declare it as
+  **`@Shadow(remap = false)`**: `onLoad` is a Copycats/NeoForge API name that no Minecraft mapping
+  touches, so remapping it would be wrong anyway — and a non-remappable shadow is exactly what the
+  multi-target validation allows. `remap = false` resolves the shadow by its literal name, which is
+  correct on NeoForge (the runtime uses Mojang names) and matches the `onLoad` that every one of the
+  seven target block entities declares. The shadow is also the only correct option here: the NeoForge
+  block-entity mixin targets block entities with **different** superclasses
+  (`CopycatFluidPipeBlockEntity` extends Create's `FluidPipeBlockEntity`, the others extend
+  `SmartBlockEntity`), so overwriting `onLoad` — the way the Fabric mixins do it — would skip
+  Create's own `onLoad` for the fluid pipes.
+- The `CopycatPanelBlockMixin` had to be switched from `remap = false` to remapping: the shadowed
+  methods (`useItemOn`, `mirror`, `rotate`) and the `super.getAppearance(...)` call are **vanilla**
+  names, and Fabric runs on intermediary names while NeoForge runs on Mojang names. The
+  Create-owned `@Inject` targets (`isIgnoredConnectivitySide`, `canConnectTexturesToward`) are not
+  affected by remapping.
+- The `@Unique` methods that are **not** dead were kept — they add methods the target does not have
+  (`CatMixin`, `CopycatStepBlockMixin#getBlockEntity`, `CopycatPanelBlockMixin#getBlockEntity`,
+  `CopycatBlockEntityMixin`, `BlockStateBaseMixin`, `BlockStateBaseCacheMixin`, `CopycatBlockMixin`,
+  `MultiStateCopycatBlockMixin#maybeMaterialAs`).
+- The change is behaviour-neutral: a discarded method was never applied, and a shadow does not
+  overwrite the target.
+
+### G. "Trying to mark a block for PostProcessing"
+
+- Symptom: `Trying to mark a block for PostProcessing @ <pos>, but this operation is not supported.`
+  was logged on every copycat block-entity update.
+- Root cause: the Fabric `BlockEntityUtilsImpl#updateLight` called
+  `LevelChunk#markPosForPostprocessing(BlockPos)`. In vanilla 1.21.1 that method **only logs this
+  warning and returns** — it is the worldgen API of `ProtoChunk`, and a `LevelChunk` does not support
+  it. The real light refresh is `level.getChunkSource().getLightEngine().checkBlock(pos)`.
+- Fix: the `markPosForPostprocessing` call (and the now unused `LevelChunk` import) was removed; the
+  `checkBlock(pos)` call stays.
+
+### H. Untranslated item tags
+
+- Symptom: the Fabric API convention module printed `Dev warning - Untranslated Item Tags detected`
+  and listed the `copycats:*` item tags.
+- Root cause: the eleven `copycats:*` item tags (`copycat_beam`, `copycat_block`, `copycat_board`,
+  `copycat_box`, `copycat_catwalk`, `copycat_fence`, `copycat_fence_gate`, `copycat_slab`,
+  `copycat_stairs`, `copycat_vertical_step`, `copycat_wall`) had no `tag.item.copycats.*` entries in
+  the lang file. The check only runs in a **development** environment
+  (`FabricLoader#isDevelopmentEnvironment`), so it never shows up in a release jar — but the
+  translations are needed anyway, because a recipe viewer shows the raw tag id without them.
+- Fix: the eleven keys were added to `common/src/main/resources/assets/copycats/lang/default/tags.json`
+  and wired into the datagen (`CCDatagen#provideDefaultLang("tags", …)`), so a NeoForge datagen run
+  reproduces them; both byte-identical `en_us.json` copies (Fabric static / NeoForge generated) carry
+  them as well.
+
+### I. Multi-state copycats: mirroring and rotating on Fabric
+
+- Symptom: rotating or mirroring a multi-state copycat (e.g. the copycat cogwheel) used the vanilla
+  block behaviour instead of the copycat's own connected-texture-aware `transform`.
+- Root cause: the Fabric multistate mixin declared **concrete** `mirror`/`rotate` overrides, and a
+  mixin method with the same signature as a target method **overwrites** the target's implementation.
+  The NeoForge mixin had the same two methods as `@Unique abstract` stubs — Mixin discards those,
+  because the targets declare them themselves, so the targets keep their own implementations
+  (`MultiStateCopycatBlock` → `IMultiStateCopycatBlock.super.*` → the CT-aware
+  `transform(state, new StructureTransform(...))`, `CopycatCogWheelBlock` → `super.mirror`). Fabric
+  therefore behaved differently from NeoForge.
+- Fix: the two overrides (and the now unused `Mirror`/`Rotation` imports) were deleted from the
+  Fabric multistate mixin; both loaders now resolve `mirror`/`rotate` on the target classes.
+
+### J. Debug logging removed
+
+- Symptom: the log carried `Copycats.LOGGER.info("Running !!")` on **every** running effect of a
+  copycat block (a player walking over a copycat floor, a copycat cogwheel spinning) and two
+  `LOGGER.info(...)` lines from the Fabric creative-tab registration.
+- Fix: the three `LOGGER.info` calls were removed
+  (`neoforge/.../mixin/foundation/copycat/CopycatBlockMixin#addRunningEffects` and
+  `fabric/.../CCCreativeTabsImpl`). The `LOGGER.debug` calls and the datagen `LOGGER.info` in
+  `CopycatsRecipeProvider` are upstream's and were kept.
+
+### K. Queued: copycat texture on a cat
+
+- Request: a **copycat block** can be applied to a cat today, but its **texture** cannot — the
+  player must be able to choose the material the cat gets.
+- Current behaviour (`common/.../mixin/entity/CatMixin.java`): right-clicking a cat with a
+  Copycat Block item swaps the cat to the fixed `CCCatVariants.COPY_CAT` variant and consumes the
+  item; right-clicking with a wrench restores the natural variant and drops a copycat block.
+- Status: **queued**, not implemented. The variant is a fixed resource, so the material has to be
+  stored per cat and the renderer has to draw the material's texture instead of the variant's.
+
 ### Gates
 
 - `grep -rl "porting_lib" fabric/src/generated common/src/generated` → empty
@@ -203,9 +337,26 @@ contains `fabric-renderer-indigo 1.7.1` and **no** `sodium`.
   RCON: a copycat fence does **not** join a copycat wall (`east=false`), a copycat wall does **not**
   join a copycat fence (`west=none`), while the fence↔fence and the fence↔fence-gate connections are
   still there (`east=true`). The same holds for the vanilla neighbours.
+- The dedicated server starts to `Done` with **0** `Discarding @Unique` warnings (the log-warning
+  cleanup) and **0** `FAILED during APPLY | was not applied`.
+- No multi-target mixin declares a remappable `@Shadow`: the dedicated server starts to `Done` with
+  **0** `InvalidMixinException` on **both** loaders, and the release jar contains **no** bare
+  `@Shadow` in any multi-target mixin.
+- The dedicated server logs **0** `Trying to mark a block for PostProcessing`.
+- `grep -rn "LOGGER.info" --include=*.java common fabric neoforge` → only the upstream datagen
+  lines; none of our debug logging is left.
+- The two `en_us.json` copies (Fabric static / NeoForge generated) are byte-identical and carry the
+  eleven `tag.item.copycats.*` keys.
+- The Fabric multistate mixin declares no `mirror`/`rotate` override any more — such an override
+  would overwrite the target's CT-aware implementation.
+- The remapped release jar carries intermediary names for the new shadows, which is the empirical
+  proof that the `remap = false` → remapping switch of `CopycatPanelBlockMixin` is correct. The
+  multi-target mixins carry no shadow at all any more.
 
 ## Known follow-ups (still open)
 
+- **Copycat texture on a cat** — the plain copycat block can be applied to a cat today, but the
+  material/texture cannot be chosen (see section K). Queued for implementation.
 - `modImplementation("curse.maven:athena-841890:…")` — the upstream Athena compat
   (`AthenaCompatImpl`, guarded by `Mods.ATHENA`) needs the library at compile time; it is an
   optional integration, not a Porting Lib usage.
