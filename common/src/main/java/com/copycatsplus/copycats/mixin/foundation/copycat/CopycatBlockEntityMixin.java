@@ -52,12 +52,6 @@ public abstract class CopycatBlockEntityMixin implements ICopycatBlockEntity {
         this.copycats$enableCT = value;
     }
 
-    @Override
-    @Unique
-    public void onLoad() {
-        ICopycatBlockEntity.super.onLoad();
-    }
-
     @Inject(
             at = @At("HEAD"),
             method = "write(Lnet/minecraft/nbt/CompoundTag;Lnet/minecraft/core/HolderLookup$Provider;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/level/block/state/BlockState;)V"

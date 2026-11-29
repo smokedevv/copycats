@@ -19,9 +19,9 @@ import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
-import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -30,11 +30,29 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 /**
  * Add CT toggle to Create's {@link CopycatPanelBlock}.
  */
-@Mixin(value = CopycatPanelBlock.class, remap = false)
+@Mixin(CopycatPanelBlock.class)
 public abstract class CopycatPanelBlockMixin extends WaterloggedCopycatBlock implements ICopycatBlock {
     public CopycatPanelBlockMixin(Properties pProperties) {
         super(pProperties);
     }
+
+    /**
+     * Create's panel block implements these three methods itself. The shadows only satisfy the
+     * {@link ICopycatBlock} contract at compile time — the target keeps Create's implementations,
+     * exactly as it did when these were {@code @Unique} stubs that Mixin discarded.
+     * <p>
+     * The mixin has to be remapped: {@code useItemOn}, {@code mirror} and {@code rotate} are
+     * vanilla names, and Fabric runs on intermediary names while NeoForge runs on Mojang names.
+     */
+    @Shadow
+    public abstract ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
+                                                    Player player, InteractionHand hand, BlockHitResult hitResult);
+
+    @Shadow
+    public abstract BlockState rotate(BlockState state, Rotation rotation);
+
+    @Shadow
+    public abstract BlockState mirror(BlockState state, Mirror mirror);
 
     @Override
     public BlockState getAppearance(BlockState state, BlockAndTintGetter level, BlockPos pos, Direction side, @Nullable BlockState queryState, @Nullable BlockPos queryPos) {
@@ -46,12 +64,6 @@ public abstract class CopycatPanelBlockMixin extends WaterloggedCopycatBlock imp
     @Override
     public InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hitResult) {
         return toggleCT(state, level, pos, player, hitResult);
-    }
-
-    @Override
-    @Unique
-    public ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hitResult) {
-        return super.useItemOn(stack, state, level, pos, player, hand, hitResult);
     }
 
     @Nullable
@@ -98,18 +110,6 @@ public abstract class CopycatPanelBlockMixin extends WaterloggedCopycatBlock imp
         }
 
         cir.setReturnValue(checkConnection(reader, fromPos, toPos, fromState));
-    }
-
-    @Override
-    @Unique
-    public @NotNull BlockState mirror(@NotNull BlockState pState, @NotNull Mirror pMirror) {
-        return super.mirror(pState, pMirror);
-    }
-
-    @Override
-    @Unique
-    public @NotNull BlockState rotate(@NotNull BlockState pState, Rotation pRot) {
-        return super.rotate(pState, pRot);
     }
 
     public boolean supportsExternalFaceHiding(BlockState state) {

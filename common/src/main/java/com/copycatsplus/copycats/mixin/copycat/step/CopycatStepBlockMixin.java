@@ -25,6 +25,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -39,6 +40,15 @@ public abstract class CopycatStepBlockMixin extends WaterloggedCopycatBlock impl
         super(pProperties);
     }
 
+    /**
+     * Create's step block implements {@code useItemOn} itself. The shadow only satisfies the
+     * {@link ICopycatBlock} contract at compile time — the target keeps Create's implementation,
+     * exactly as it did when this was a {@code @Unique} stub that Mixin discarded.
+     */
+    @Shadow
+    public abstract ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
+                                                    Player player, InteractionHand hand, BlockHitResult hitResult);
+
     @Override
     public BlockState getAppearance(BlockState state, BlockAndTintGetter level, BlockPos pos, Direction side, @Nullable BlockState queryState, @Nullable BlockPos queryPos) {
         if (!this.isCTEnabled(state, level, queryPos))
@@ -49,12 +59,6 @@ public abstract class CopycatStepBlockMixin extends WaterloggedCopycatBlock impl
     @Override
     public InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hitResult) {
         return toggleCT(state, level, pos, player, hitResult);
-    }
-
-    @Override
-    @Unique
-    public ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hitResult) {
-        return super.useItemOn(stack, state, level, pos, player, hand, hitResult);
     }
 
     @Nullable
