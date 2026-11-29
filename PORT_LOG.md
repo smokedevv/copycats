@@ -304,15 +304,40 @@ contains `fabric-renderer-indigo 1.7.1` and **no** `sodium`.
   `fabric/.../CCCreativeTabsImpl`). The `LOGGER.debug` calls and the datagen `LOGGER.info` in
   `CopycatsRecipeProvider` are upstream's and were kept.
 
-### K. Queued: copycat texture on a cat
+### K. Copycat texture on a cat — implemented
 
 - Request: a **copycat block** can be applied to a cat today, but its **texture** cannot — the
   player must be able to choose the material the cat gets.
-- Current behaviour (`common/.../mixin/entity/CatMixin.java`): right-clicking a cat with a
-  Copycat Block item swaps the cat to the fixed `CCCatVariants.COPY_CAT` variant and consumes the
-  item; right-clicking with a wrench restores the natural variant and drops a copycat block.
-- Status: **queued**, not implemented. The variant is a fixed resource, so the material has to be
-  stored per cat and the renderer has to draw the material's texture instead of the variant's.
+- Behaviour now (`common/.../mixin/entity/CatMixin.java`):
+  - right-clicking a cat with a **copycat block item** turns it into a copycat cat without a
+    material (the fixed `CCCatVariants.COPY_CAT` variant) and consumes the item;
+  - right-clicking a copycat cat with **any other block item** puts that block on the cat as its
+    material — the material is stored per cat, so every cat can carry a different one, and the
+    material that was on the cat before is handed back;
+  - right-clicking a copycat cat with the **Create wrench** takes the **material** off the cat and
+    drops it — the cat stays a copycat without a texture; right-clicking a copycat cat that has no
+    material with the wrench reverts it to its natural variant and drops a plain copycat block.
+- Storage: the material is a `BlockState` in **synched entity data**
+  (`EntityDataSerializers.OPTIONAL_BLOCK_STATE`, the accessor is defined in `defineSynchedData`), so
+  it is synced to the client and survives a chunk save/load. The NBT key is `CopycatMaterial`,
+  written with `NbtUtils.writeBlockState` and read back with `NbtUtils.readBlockState`.
+- Rendering: `CatRendererMixin` hooks `CatRenderer#getTextureLocation` and hands the material's
+  texture to the renderer instead of the texture of the variant.
+- The texture itself is built in `CopycatCatTextures`:
+  - the material's pixels are taken from the **block atlas** — the very same sprite the game draws
+    the blocks of that material with — through the new `SpriteContentsAccessor` mixin
+    (`SpriteContents#byMipLevel[0]`), with the plain `assets/<ns>/textures/block/<name>.png` as a
+    fallback;
+  - the sheet is composed on the copycat cat artwork (`copy_cat.png`, 64x32): the greys of the
+    artwork become the **shading** of the material (0.55 … 1.0), so the stripes and the face of the
+    copy cat stay readable;
+  - the artwork has holes in it (the see-through slits of the belly and the undrawn underside), so
+    the holes are **filled** with the shading of the artwork closest to them (a breadth-first fill
+    from the solid texels) and the sheet is drawn **opaque**. The cat therefore looks the way a
+    copycat block looks: the material covers every face of the model and the belly does not turn
+    transparent;
+  - the result is a `DynamicTexture` that is cached per material; the cache is invalidated when the
+    texture manager drops the texture (a resource reload).
 
 ### L. Fabric startup crash: NeoForge's patched Minecraft leaked into the shared module
 
@@ -386,6 +411,41 @@ contains `fabric-renderer-indigo 1.7.1` and **no** `sodium`.
   `method_18023` descriptor and **packages no copy of it** — the two states that were mixed up
   before.
 
+### N. The in-game links point at the port's repository
+
+- Request: the mod site and the problem/crash notification shown in the game must point at the
+  port's repository instead of the original one.
+- Changed:
+  - `gradle.properties` — `mod_url` → `https://github.com/smokedevv/copycats`,
+    `mod_issues` → `https://github.com/smokedevv/copycats/issues` (the NeoForge `displayURL` and
+    `issueTrackerURL` are built from these);
+  - `fabric/src/main/resources/fabric.mod.json` — `contact.homepage` / `contact.issues`;
+  - `neoforge/src/main/resources/META-INF/neoforge.mods.toml` — `updateJSONURL` →
+    `https://raw.githubusercontent.com/smokedevv/copycats/fabric-1.21.1-port/update.json`
+    (NeoForge's update checker fetches it and offers the update prompt with its link);
+  - `update.json` — `homepage` → `https://github.com/smokedevv/copycats/`;
+  - `common/src/main/resources/data/copycats/neruina/auto_report.json` — `repo` →
+    `smokedevv/copycats` (the crash report / "report a problem" link);
+  - `fabric/build.gradle` and `neoforge/build.gradle` — the `publishMods` changelog link.
+- The `promos` of `update.json` are left alone on purpose: the recommended build for 1.21.1 is
+  `3.0.10` and the port builds `3.0.11`, so no update prompt is shown. Bumping the recommended
+  version would point players at a build that is not published yet.
+- The publishing target `https://maven.pkg.github.com/copycats-plus/copycats` in `build.gradle` is
+  **not** an in-game link — it is the maven repository the artifacts are published to — so it was
+  left unchanged.
+
+### O. The Create wrench tag was missing on NeoForge
+
+- Symptom: the copycat cat feature needs the Create wrench to take the material off a cat.
+  `TagUtils.getWrenchTag()` is an Architectury `@ExpectPlatform` seam and the NeoForge platform had
+  **no implementation** of it — the Fabric one returned the tag `c:tools/wrench`, but the NeoForge
+  side was missing, so the call threw an `AssertionError` at runtime.
+- Both loaders ship the tag file `data/c/tags/item/tools/wrench.json` with the content
+  `["create:wrench"]` (the Create tag), so the tag id `c:tools/wrench` resolves on both of them.
+- Fix: `neoforge/src/main/java/com/copycatsplus/copycats/utility/neoforge/TagUtilsImpl.java`
+  returns `TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath("c",
+  "tools/wrench"))` — the same id the Fabric implementation uses.
+
 ### Gates
 
 - `grep -rl "porting_lib" fabric/src/generated common/src/generated` → empty
@@ -429,11 +489,17 @@ contains `fabric-renderer-indigo 1.7.1` and **no** `sodium`.
   class on the runtime classpath — this is how the `EntityTypeTest` stub broke entity ticking.
 - `:fabric:verifyNoNeoForgeLeaks` and `:fabric:verifyNoShadowedVanillaClasses` are wired into
   `:fabric:check`, so both leak classes of bug fail the build instead of shipping.
+- The Create wrench tag resolves on **both** loaders: `c:tools/wrench` is backed by
+  `data/c/tags/item/tools/wrench.json` (`["create:wrench"]`) on both sides, and both platforms
+  implement the `TagUtils.getWrenchTag()` seam — a missing implementation would throw an
+  `AssertionError` at runtime.
+- The in-game links point at the port's repository: `grep -rn "copycats-plus" --include=*.toml
+  --include=*.json --include=*.properties common fabric neoforge` → empty. The only remaining
+  mention of the original repository is the publishing target in `build.gradle`, the historical
+  issue links in `CHANGELOG.md` and the credits in `README.MD`.
 
 ## Known follow-ups (still open)
 
-- **Copycat texture on a cat** — the plain copycat block can be applied to a cat today, but the
-  material/texture cannot be chosen (see section K). Queued for implementation.
 - `modImplementation("curse.maven:athena-841890:…")` — the upstream Athena compat
   (`AthenaCompatImpl`, guarded by `Mods.ATHENA`) needs the library at compile time; it is an
   optional integration, not a Porting Lib usage.
