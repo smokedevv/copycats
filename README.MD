@@ -10,6 +10,15 @@
 
 All the copycats you've ever wanted, combined into a single mod!
 
+> [!NOTE]
+> **This repository is the Fabric port** of Create: Copycats+ for **Minecraft 1.21.1 + Fabric
+> loader**, ported by **[smokedev1](https://github.com/smokedevv)**. It is built on the unofficial
+> Create Fabric fork by **[LeDok](https://github.com/ledokua)**.
+>
+> The original mod is by the [Copycats+ team](https://github.com/copycats-plus/copycats), and the
+> NeoForge/Forge builds are the ones published on Modrinth and CurseForge. See
+> [Credits](#credits) for the full attribution.
+
 ### Join our discord for test builds and discussions!
 
 [![Discord Banner](https://discordapp.com/api/guilds/1202240504809652365/widget.png?style=banner2)](https://discord.gg/YxPPFHn4SS)
@@ -92,6 +101,9 @@ All the copycats you've ever wanted, combined into a single mod!
 Find this mod on [**Modrinth**](https://modrinth.com/mod/copycats) or
 [**CurseForge**](https://legacy.curseforge.com/minecraft/mc-mods/copycats).
 
+Those pages publish the original NeoForge/Forge builds. The **Fabric** build for Minecraft 1.21.1
+is built from this repository.
+
 ## Usage
 
 **In modpacks:**
@@ -121,6 +133,36 @@ The best way to support our work is to simply download this mod on
 Enjoy a smoother download experience and support open source software with a single click.
 
 ## Credits
+
+**Original developers**
+
+Create: Copycats+ was created and is maintained by the
+[Copycats+ team](https://github.com/copycats-plus/copycats). The mod's own metadata credits
+**Lysine**, **Bennyboy1695** and **Redcat_XVIII**, and the full contributor list lives on the
+[upstream contributors graph](https://github.com/copycats-plus/copycats/graphs/contributors).
+
+All of the original code, art and design in this repository belong to those developers. The Fabric
+port is a loader port of their work — it does not change who authored it.
+
+**Fabric port**
+
+- **[smokedev1](https://github.com/smokedevv)** — ported Create: Copycats+ to **Fabric loader**
+  for **Minecraft 1.21.1**: the multiloader split, the shared-module platform seam, the Fabric
+  renderer and config layers, and the build gates that keep NeoForge-only types out of the Fabric
+  jar.
+
+**Create on Fabric**
+
+- **[LeDok](https://github.com/ledokua)** — ported **Create** to Fabric
+  ([Create-1.21.1-fabric-unofficial](https://github.com/ledokua/Create-1.21.1-fabric-unofficial)).
+  This port of Copycats+ builds on that fork; there is no Create on Fabric to build on without it.
+- Create itself is by [the Create team](https://github.com/Create-Mod/Create).
+
+**Fabric ecosystem**
+
+- [Forge Config API Port](https://github.com/Fuzs/ForgeConfigAPIPort) by **Fuzs** — provides
+  NeoForge's config API on a Fabric runtime, which is what lets the mod's shared config code run
+  unchanged on both loaders.
 
 **Translation**
 
