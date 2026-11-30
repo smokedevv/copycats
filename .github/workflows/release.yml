@@ -8,7 +8,7 @@ on:
             - '!v*-dev**'
 
 permissions:
-    contents: read
+    contents: write
     packages: write
 
 jobs:
@@ -58,7 +58,7 @@ jobs:
             - name: Build jar
               env:
                   RELEASE: true
-              run: ./gradlew :neoforge:build
+              run: ./gradlew :fabric:build
 
             - name: Publish to GitHub Packages
               env:
@@ -66,7 +66,7 @@ jobs:
                   GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
               if: env.GITHUB_TOKEN != ''
               continue-on-error: true
-              run: ./gradlew :neoforge:publishMavenJavaPublicationToGitHubPackagesRepository
+              run: ./gradlew :fabric:publishMavenJavaPublicationToGitHubPackagesRepository
 
             - name: Publish to realRobotix Maven
               env:
@@ -74,7 +74,7 @@ jobs:
                   MAVEN_USER: ${{ secrets.MAVEN_USER }}
                   MAVEN_ACCESS_TOKEN: ${{ secrets.MAVEN_ACCESS_TOKEN }}
               if: env.MAVEN_USER != '' && env.MAVEN_ACCESS_TOKEN != ''
-              run: ./gradlew :neoforge:publishMavenJavaPublicationToRealRobotixMavenRepository -PrealRobotixMavenUsername=${{ secrets.MAVEN_USER }} -PrealRobotixMavenPassword=${{ secrets.MAVEN_ACCESS_TOKEN }}
+              run: ./gradlew :fabric:publishMavenJavaPublicationToRealRobotixMavenRepository -PrealRobotixMavenUsername=${{ secrets.MAVEN_USER }} -PrealRobotixMavenPassword=${{ secrets.MAVEN_ACCESS_TOKEN }}
 
             - name: Publish to Modrinth and CurseForge
               env:
@@ -82,15 +82,39 @@ jobs:
                 MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
                 CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
               if: env.MODRINTH_TOKEN != '' && env.CURSEFORGE_TOKEN != ''
-              run: ./gradlew :neoforge:publishMods -PMODRINTH_TOKEN=${{ secrets.MODRINTH_TOKEN }} -PCURSEFORGE_TOKEN=${{ secrets.CURSEFORGE_TOKEN }}
+              run: ./gradlew :fabric:publishMods -PMODRINTH_TOKEN=${{ secrets.MODRINTH_TOKEN }} -PCURSEFORGE_TOKEN=${{ secrets.CURSEFORGE_TOKEN }}
 
             - name: Find jars
               id: find_jars
               run: |
                   EOF=$(dd if=/dev/urandom bs=15 count=1 status=none | base64)
                   echo "jars<<$EOF" >> $GITHUB_OUTPUT
-                  find . -regextype posix-extended -regex "\.\/($(tr "," "|" <<< ${{ steps.read_properties.outputs.enabled_platforms }}))\/build\/libs\/${{ steps.read_properties.outputs.archives_base_name }}-${{ steps.get_mod_version.outputs.version }}\+mc\.${{ steps.read_properties.outputs.minecraft_version }}-($(tr "," "|" <<< ${{ steps.read_properties.outputs.enabled_platforms }}))\.jar" >> $GITHUB_OUTPUT
+                  for platform in $(echo "${{ steps.read_properties.outputs.enabled_platforms }}" | tr ',' ' '); do
+                    jar="./$platform/build/libs/$platform-${{ steps.get_mod_version.outputs.version }}+mc.${{ steps.read_properties.outputs.minecraft_version }}-$platform.jar"
+                    if [ -f "$jar" ]; then
+                      echo "$jar" >> $GITHUB_OUTPUT
+                    fi
+                  done
                   echo "$EOF" >> $GITHUB_OUTPUT
+
+            - name: Publish the GitHub release
+              env:
+                  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+              run: |
+                  TAG="${GITHUB_REF_NAME}"
+                  TITLE="Create: Copycats+ ${{ steps.get_mod_version.outputs.version }} - the Fabric port for Minecraft ${{ steps.read_properties.outputs.minecraft_version }}"
+                  JARS=""
+                  for jar in ${{ steps.find_jars.outputs.jars }}; do
+                    JARS="$JARS $jar"
+                  done
+                  if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+                    gh release upload "$TAG" $JARS --repo "${{ github.repository }}" --clobber
+                  else
+                    gh release create "$TAG" $JARS \
+                      --repo "${{ github.repository }}" \
+                      --title "$TITLE" \
+                      --notes-file .github/release-notes.md
+                  fi
 
             - name: Send building message to discord
               continue-on-error: true
@@ -103,6 +127,7 @@ jobs:
                   message-title: Building mod from branch ${{ steps.get_branch.outputs.branch }}
 
             - name: Send built file to discord
+              continue-on-error: true
               env:
                   DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
               if: env.DISCORD_WEBHOOK != ''

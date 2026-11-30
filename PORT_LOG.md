@@ -446,6 +446,37 @@ contains `fabric-renderer-indigo 1.7.1` and **no** `sodium`.
   returns `TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath("c",
   "tools/wrench"))` — the same id the Fabric implementation uses.
 
+### P. The Fabric release on GitHub
+
+- Request: a GitHub release for the Fabric port.
+- The `release.yml` workflow of the upstream repo did not fit the port:
+  - it built **only** `:neoforge` — the port releases the Fabric loader;
+  - its "Find jars" step searched for
+    `<archives_base_name>-<version>+mc.<mc>-<platform>.jar` (`copycats-3.0.11+mc.1.21.1-fabric.jar`),
+    a name this build never produces — the jars are named after the subproject
+    (`fabric-3.0.11+mc.1.21.1-fabric.jar`), so the step found **nothing** and the artifact upload had
+    no files;
+  - it never created a **GitHub Release** — the jar only ended up as an Actions artifact;
+  - it published the maven artifacts to `maven.pkg.github.com/copycats-plus/copycats`, the upstream
+    organisation's package registry, which the fork's token cannot write to.
+- Fix (in `.github/workflows/release.yml` and `build.gradle`):
+  - the workflow builds `:fabric:build` and publishes the **fabric** module;
+  - the "Find jars" step looks the jars up by their real names;
+  - a new step creates the **GitHub Release** for the tag and attaches the jar — an already existing
+    release is updated (`gh release upload --clobber`) instead of failing;
+  - `permissions: contents: write` for the release API;
+  - the GitHub Packages target is the user's own repository
+    (`https://maven.pkg.github.com/smokedevv/copycats`);
+  - the release description lives in `.github/release-notes.md`.
+- The Modrinth / CurseForge and Discord steps stay guarded by their secrets, which the fork does not
+  have — they are skipped.
+- The first release is `v3.0.11+mc1.21.1-fabric` on the `fabric-1.21.1-port` branch, with
+  `fabric-3.0.11+mc.1.21.1-fabric.jar` attached.
+- The tag is read by the build itself: `version = "${getGitTag()}+mc.${minecraft_version}-${project.name}"`
+  takes the text between the first `v` and the first `+` of `git describe --tags --abbrev=0`, so the
+  tag has to start with a `v` and carry a `+` (`v3.0.11+mc1.21.1-fabric` → `3.0.11`) — a tag without
+  them would build the jars as `0.0.0`.
+
 ### Gates
 
 - `grep -rl "porting_lib" fabric/src/generated common/src/generated` → empty
@@ -495,8 +526,11 @@ contains `fabric-renderer-indigo 1.7.1` and **no** `sodium`.
   `AssertionError` at runtime.
 - The in-game links point at the port's repository: `grep -rn "copycats-plus" --include=*.toml
   --include=*.json --include=*.properties common fabric neoforge` → empty. The only remaining
-  mention of the original repository is the publishing target in `build.gradle`, the historical
-  issue links in `CHANGELOG.md` and the credits in `README.MD`.
+  mention of the original repository is the historical issue links in `CHANGELOG.md` and the credits
+  in `README.MD`.
+- The release workflow finds what it publishes: the "Find jars" step looks for
+  `<platform>-<version>+mc.<mc>-<platform>.jar` — the names the build actually produces
+  (`fabric-3.0.11+mc.1.21.1-fabric.jar`).
 
 ## Known follow-ups (still open)
 
