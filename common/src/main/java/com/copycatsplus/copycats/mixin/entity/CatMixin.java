@@ -140,7 +140,7 @@ public abstract class CatMixin extends TamableAnimal implements ICopycatCat {
         ItemStack stack = pPlayer.getItemInHand(pHand);
         if (stack.is(CCBlocks.COPYCAT_BLOCK.asItem())) {
             Holder<CatVariant> currentVariant = getVariant();
-            if (currentVariant.equals(CCCatVariants.COPY_CAT)) return;
+            if (CCCatVariants.isCopyCat(currentVariant)) return;
 
             if (!level().isClientSide()) {
                 this.setNaturalVariant(currentVariant);
@@ -152,7 +152,7 @@ public abstract class CatMixin extends TamableAnimal implements ICopycatCat {
             cir.setReturnValue(InteractionResult.sidedSuccess(level().isClientSide()));
         } else if (stack.is(TagUtils.getWrenchTag())) {
             Holder<CatVariant> currentVariant = getVariant();
-            if (!currentVariant.equals(CCCatVariants.COPY_CAT)) return;
+            if (!CCCatVariants.isCopyCat(currentVariant)) return;
 
             if (!level().isClientSide()) {
                 Optional<BlockState> material = this.getCopycatMaterial();
@@ -170,7 +170,7 @@ public abstract class CatMixin extends TamableAnimal implements ICopycatCat {
                 this.playSound(soundType.getBreakSound(), (soundType.getVolume() + 1.0F) / 2.0F, soundType.getPitch() * 0.8F);
             }
             cir.setReturnValue(InteractionResult.sidedSuccess(level().isClientSide()));
-        } else if (stack.getItem() instanceof BlockItem blockItem && getVariant().equals(CCCatVariants.COPY_CAT)) {
+        } else if (stack.getItem() instanceof BlockItem blockItem && CCCatVariants.isCopyCat(getVariant())) {
             // Give the copycat cat the texture of the material that is held.
             BlockState material = blockItem.getBlock().defaultBlockState();
 

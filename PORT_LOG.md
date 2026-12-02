@@ -477,6 +477,32 @@ contains `fabric-renderer-indigo 1.7.1` and **no** `sodium`.
   tag has to start with a `v` and carry a `+` (`v3.0.11+mc1.21.1-fabric` → `3.0.11`) — a tag without
   them would build the jars as `0.0.0`.
 
+### Q. The cat was not recognised as a copycat cat after a sync or a reload
+
+- Symptom: a copycat cat could be turned into a copycat cat and could be given a material, but only
+  **right after** it had been made. Once the client had the entity data of the cat, or once the chunk
+  had been saved and loaded again, the cat was **not** a copycat cat any more: the material could
+  neither be changed nor taken off with the wrench, and the copycat texture was not drawn.
+- Root cause: the copycat cat is recognised by its **cat variant**, and the variant was compared
+  with `Holder.equals`:
+  `currentVariant.equals(CCCatVariants.COPY_CAT)`.
+  `CCCatVariants.COPY_CAT` is a **standalone** holder
+  (`Holder.Reference.createStandAlone(...)`), while the variant of a cat that came from the network
+  or from the NBT is the **registry** holder of the same variant. `Holder` does not implement
+  `equals`, so the two holders are never equal — the comparison was always false, no matter which
+  side it was asked on.
+- Fix:
+  - `CCCatVariants` now keeps the `ResourceKey` of the copycat variant
+    (`CCCatVariants.COPY_CAT_KEY`) next to the standalone holder and compares by that key:
+    `CCCatVariants.isCopyCat(Holder<CatVariant>)` → `variant.unwrapKey().map(COPY_CAT_KEY::equals)`.
+    The key is the same on both sides — the standalone holder carries it from the moment it is
+    created (`Holder.Reference#createStandAlone` stores the key, `unwrapKey()` returns it) and the
+    registry holder carries the key of the entry it was restored from;
+  - all three comparison sites in `CatMixin` (give a material, take a material off, apply a block
+    item) go through that helper now.
+- The cat is now a copycat cat on the server **and** on the client, before and after a sync, after a
+  chunk reload and after a reconnect.
+
 ### Gates
 
 - `grep -rl "porting_lib" fabric/src/generated common/src/generated` → empty
