@@ -29,7 +29,14 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
+import net.minecraft.core.BlockPos;
+import com.copycatsplus.copycats.foundation.copycat.ICopycatBlock;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -170,7 +177,8 @@ public abstract class CatMixin extends TamableAnimal implements ICopycatCat {
                 this.playSound(soundType.getBreakSound(), (soundType.getVolume() + 1.0F) / 2.0F, soundType.getPitch() * 0.8F);
             }
             cir.setReturnValue(InteractionResult.sidedSuccess(level().isClientSide()));
-        } else if (stack.getItem() instanceof BlockItem blockItem && CCCatVariants.isCopyCat(getVariant())) {
+        } else if (stack.getItem() instanceof BlockItem blockItem && CCCatVariants.isCopyCat(getVariant())
+                && copycats$isAcceptedMaterial(blockItem.getBlock().defaultBlockState())) {
             // Give the copycat cat the texture of the material that is held.
             BlockState material = blockItem.getBlock().defaultBlockState();
 
@@ -187,5 +195,28 @@ public abstract class CatMixin extends TamableAnimal implements ICopycatCat {
             }
             cir.setReturnValue(InteractionResult.sidedSuccess(level().isClientSide()));
         }
+    }
+
+    /**
+     * The cat takes the same materials a copycat block takes: full, solid blocks without a block
+     * entity (so no glass panes, fences, slabs, chests...), following the copycat allow and deny tags.
+     */
+    @Unique
+    private boolean copycats$isAcceptedMaterial(BlockState material) {
+        Block block = material.getBlock();
+        if (block instanceof ICopycatBlock)
+            return false;
+        if (AllTags.AllBlockTags.COPYCAT_ALLOW.matches(block))
+            return true;
+        if (AllTags.AllBlockTags.COPYCAT_DENY.matches(block))
+            return false;
+        if (block instanceof EntityBlock || block instanceof StairBlock)
+            return false;
+
+        BlockPos pos = this.blockPosition();
+        VoxelShape shape = material.getShape(this.level(), pos);
+        if (shape.isEmpty() || !shape.bounds().equals(Shapes.block().bounds()))
+            return false;
+        return !material.getCollisionShape(this.level(), pos).isEmpty();
     }
 }
