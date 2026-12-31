@@ -5,6 +5,25 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 3.1.0 - 2026-12-31
+
+### Fixed
+
+- Added full server-side validation to `FillCopycatPacket` (reach, `mayBuild`/`mayInteract`, spectator, held item, per-part material acceptance, null guards)
+- Enforced build/interact permissions on copycat wrenching and CT toggling, and restricted Schematicannon upper-half door replacement to copycat blocks
+- Prevented `CopycatByte` and `CopycatBytePanel` sneak-wrench item duplication and guarded half-layer sneak-wrench decrements against `0`-layer crashes
+- Fixed copycat cat breeding duplication, added death drops and ownership/build checks, suppressed Creative drops, fixed NBT loading, and corrected the `75f` sound volume typo
+- Fixed permanent door loss on upper-half sneak-wrench and Creative paired-half material drops
+- Fixed `MigrationManager` null-level NPEs during structure and chunk migration and preserved `enableCT` during multi-state migration
+- Wired Fabric server-to-client config synchronization on player join, fixed Fabric config load listener order, and reset synced feature toggles on client disconnect
+- Cleared `RendererReloadCache` and `CopycatCatTextures` on reload/disconnect across Fabric and NeoForge, removed the NeoForge-only `ReloadLevelRendererEvent` reference from `common`, and fixed `CopycatCatTextures` GPU/native memory leaks
+- Fixed `MultiStateTextureAtlasSprite` division-by-zero on edge-of-atlas sprites and `MultiStateCopycatBlockMixin` `Float.NaN` friction
+- Reduced copycat chunk-meshing overhead from 4 layers to actual material layers and fixed `RenderSession` aliasing
+- Fixed Flywheel visual shaft phase alignment and axis updates for copycat cogwheels and shafts
+- Fixed `CopycatSlopeLayerBlock` shared `StructureTransform` mutation and `CopycatByteBlock` 180° X/Z rotations
+- Fixed multi-state BE Schematicannon merge data loss, removed-mod `Blocks.AIR` lock-in, and missing `getLevel()` guards
+- Fixed Double Slabs inverted blacklist mixin, Lithium 1.21 `PathNodeDefaults` target, Fabric mouse keybinds, client mixins in common config, Fabric EMI entrypoint, `CStress` registration, `CopycatBoxItem`/`CopycatCatwalkItem` offhand auto-fill, and CTM/tooltip edge cases
+
 ## 3.0.11 - 2026-11-08
 
 ### Fixed
