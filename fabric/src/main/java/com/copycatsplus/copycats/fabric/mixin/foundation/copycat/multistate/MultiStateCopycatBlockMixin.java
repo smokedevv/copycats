@@ -35,7 +35,6 @@ import org.spongepowered.asm.mixin.Unique;
 
 import javax.annotation.Nullable;
 import java.util.Map;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiFunction;
 import java.util.function.Function;
@@ -121,26 +120,8 @@ public abstract class MultiStateCopycatBlockMixin extends Block implements IBloc
 
     @Override
     public int getLightEmission(BlockState state, BlockGetter level, BlockPos pos) {
-        if (state.getBlock() instanceof IMultiStateCopycatBlock copycatBlock) {
-            AtomicInteger light = new AtomicInteger(0);
-
-            IMultiStateCopycatBlockEntity copycatBE = copycatBlock.getCopycatBlockEntity(level, pos);
-            if (copycatBE == null)
-                return state.getLightEmission();
-            for (String property : copycatBE.getMaterialItemStorage().getAllProperties()) {
-                if (!copycatBlock.partExists(state, property)) continue;
-                BlockState bs = copycatBE.getMaterialItemStorage().getMaterialItem(property).material();
-                Block block = bs.getBlock();
-                if (block instanceof IBlockExtension ext) {
-                    light.accumulateAndGet(ext.getLightEmission(bs, level, pos), Math::max);
-                } else {
-                    light.accumulateAndGet(bs.getLightEmission(), Math::max);
-                }
-            }
-            return light.get();
-        } else {
-            return state.getLightEmission();
-        }
+        // set by BlockEntityUtilsImpl#updateLight, asked for by BlockLightEngineMixin
+        return level.getAuxLightManager(pos).getLightAt(pos);
     }
 
     @Override
