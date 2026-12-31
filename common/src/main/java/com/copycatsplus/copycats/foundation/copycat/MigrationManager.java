@@ -9,6 +9,7 @@ import com.copycatsplus.copycats.foundation.copycat.multistate.MultiStateCopycat
 import com.copycatsplus.copycats.utility.LogicalSidedProvider;
 import com.copycatsplus.copycats.utility.Platform;
 import com.simibubi.create.AllBlockEntityTypes;
+import com.simibubi.create.AllBlocks;
 import com.simibubi.create.content.decoration.copycat.CopycatBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
@@ -48,7 +49,7 @@ public class MigrationManager {
         if (state.getBlock() instanceof MultiStateCopycatBlock && nbt != null && nbt.contains("Material")) {
             HolderLookup.Provider registries = getStructureRegistries();
             BlockPos pos = info.pos();
-            CopycatBlockEntity be = AllBlockEntityTypes.COPYCAT.create(pos, state);
+            CopycatBlockEntity be = AllBlockEntityTypes.COPYCAT.create(pos, AllBlocks.COPYCAT_PANEL.getDefaultState());
             if (be == null) return info;
             be.loadWithComponents(nbt, registries);
             MultiStateCopycatBlockEntity multiBe = CCBlockEntityTypes.MULTI_STATE_COPYCAT.create(pos, state);

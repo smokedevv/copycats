@@ -184,7 +184,7 @@ public abstract class CatMixin extends TamableAnimal implements ICopycatCat {
             cancellable = true
     )
     private void copycatInteract(Player pPlayer, InteractionHand pHand, CallbackInfoReturnable<InteractionResult> cir) {
-        if (!pPlayer.mayBuild() || (this.isTame() && !this.isOwnedBy(pPlayer))) return;
+        if (!pPlayer.mayBuild() || (this.isTame() && !Objects.equals(this.getOwnerUUID(), pPlayer.getUUID()))) return;
         ItemStack stack = pPlayer.getItemInHand(pHand);
         if (stack.is(CCBlocks.COPYCAT_BLOCK.asItem())) {
             Holder<CatVariant> currentVariant = getVariant();
