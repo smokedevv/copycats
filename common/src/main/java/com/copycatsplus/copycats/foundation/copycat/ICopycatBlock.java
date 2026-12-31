@@ -179,6 +179,9 @@ public interface ICopycatBlock extends IWrenchable, IStateType, TransformableBlo
         ItemStack consumedItem = copycatBE.getConsumedItem();
         if (!copycatBE.hasCustomMaterial())
             return InteractionResult.PASS;
+        // Only the server gives the item back and changes the material: it can still refuse this (e.g. in a claim)
+        if (context.getLevel().isClientSide())
+            return InteractionResult.SUCCESS;
         if (player != null && !player.isCreative())
             player.getInventory()
                     .placeItemBackInInventory(consumedItem);

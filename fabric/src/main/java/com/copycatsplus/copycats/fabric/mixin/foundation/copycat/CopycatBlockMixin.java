@@ -104,14 +104,8 @@ public abstract class CopycatBlockMixin extends Block implements IBlockExtension
 
     @Override
     public int getLightEmission(BlockState state, BlockGetter level, BlockPos pos) {
-        BlockState material = ICopycatBlock.getMaterial(level, pos);
-        if (material.isAir())
-            return state.getLightEmission();
-        Block block = material.getBlock();
-        // Delegate to the material block's IBlockExtension if it has one
-        if (block instanceof IBlockExtension ext)
-            return ext.getLightEmission(material, level, pos);
-        return material.getLightEmission();
+        // set by BlockEntityUtilsImpl#updateLight, asked for by BlockLightEngineMixin
+        return level.getAuxLightManager(pos).getLightAt(pos);
     }
 
     @Override

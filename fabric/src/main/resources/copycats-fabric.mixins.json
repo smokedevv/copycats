@@ -6,6 +6,7 @@
   "compatibilityLevel": "JAVA_21",
   "mixins": [
     "HolderReferenceMixin",
+    "foundation.copycat.BlockLightEngineMixin",
     "foundation.copycat.CopycatBlockEntityMixin$BlockEntityWithoutAttachmentData",
     "foundation.copycat.CopycatBlockEntityMixin$FluidPipeData",
     "foundation.copycat.CopycatBlockEntityMixin$StraightPipeData",

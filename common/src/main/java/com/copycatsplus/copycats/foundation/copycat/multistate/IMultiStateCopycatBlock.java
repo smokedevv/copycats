@@ -224,6 +224,9 @@ public interface IMultiStateCopycatBlock extends ICopycatBlock, IStateType {
         );
         if (!partExists(state, property))
             return InteractionResult.PASS;
+        // Only the server gives the item back and changes the material: it can still refuse this (e.g. in a claim)
+        if (context.getLevel().isClientSide())
+            return copycatBE.getMaterialItemStorage().hasCustomMaterial(property) ? InteractionResult.SUCCESS : InteractionResult.PASS;
 
         MaterialItemStorage.MaterialItem material = copycatBE.getMaterialItemStorage().getMaterialItem(property);
         ItemStack consumedItem = material.consumedItem();
