@@ -1,8 +1,9 @@
 package com.copycatsplus.copycats;
 
+import com.copycatsplus.copycats.foundation.copycat.CopycatCatTextures;
 import com.copycatsplus.copycats.foundation.copycat.model.kinetic.KineticCopycatRenderer;
+import com.copycatsplus.copycats.foundation.copycat.model.kinetic.RendererReloadCache;
 import com.copycatsplus.copycats.utility.LogicalSidedProvider;
-import com.copycatsplus.copycats.network.CCPackets;
 import net.createmod.catnip.render.SuperByteBufferCache;
 import net.minecraft.client.Minecraft;
 
@@ -19,5 +20,7 @@ public class CopycatsClient {
 
     public static void invalidateCaches() {
         BUFFER_CACHE.invalidate();
+        RendererReloadCache.clearAll();
+        CopycatCatTextures.clearCache();
     }
 }

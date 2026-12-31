@@ -75,7 +75,7 @@ public class CStress extends ConfigBase {
     public static <B extends Block, P> NonNullUnaryOperator<BlockBuilder<B, P>> setImpact(double value) {
         return (builder) -> {
             assertFromCreate(builder);
-            ResourceLocation id = Create.asResource(builder.getName());
+            ResourceLocation id = Copycats.asResource(builder.getName());
             DEFAULT_IMPACTS.put(id, value);
             return builder;
         };
@@ -84,7 +84,7 @@ public class CStress extends ConfigBase {
     public static <B extends Block, P> NonNullUnaryOperator<BlockBuilder<B, P>> setCapacity(double value) {
         return (builder) -> {
             assertFromCreate(builder);
-            ResourceLocation id = Create.asResource(builder.getName());
+            ResourceLocation id = Copycats.asResource(builder.getName());
             DEFAULT_CAPACITIES.put(id, value);
             return builder;
         };

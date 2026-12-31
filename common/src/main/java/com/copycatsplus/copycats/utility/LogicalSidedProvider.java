@@ -31,6 +31,9 @@ public class LogicalSidedProvider<T> {
     private final Function<Supplier<MinecraftServer>, T> serverSide;
 
     public T get(final Platform.Environment side) {
-        return side == Platform.Environment.CLIENT ? clientSide.apply(client) : serverSide.apply(server);
+        if (side == Platform.Environment.CLIENT) {
+            return client != null ? clientSide.apply(client) : null;
+        }
+        return server != null ? serverSide.apply(server) : null;
     }
 }

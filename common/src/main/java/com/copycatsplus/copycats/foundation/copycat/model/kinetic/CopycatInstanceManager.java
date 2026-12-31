@@ -55,6 +55,7 @@ public abstract class CopycatInstanceManager<B extends BlockEntity, R extends Ab
     }
 
     public void update(float pt) {
+        boolean anyRecreated = false;
         for (Map.Entry<String, CopycatInstance<R>> entry : copycatInstances.entrySet()) {
             KineticCopycatRenderData renderData = entry.getValue().renderData();
             if (!renderData.state().equalsState(blockEntity.getBlockState()) || !renderData.material().equals(getMaterial(entry.getKey()))) {
@@ -62,10 +63,13 @@ public abstract class CopycatInstanceManager<B extends BlockEntity, R extends Ab
                 CopycatInstance<R> newInstance = createInstance(entry.getKey());
                 entry.setValue(newInstance);
                 newInstance.instance().setChanged();
-                visual.updateLight(pt);
+                anyRecreated = true;
             } else {
                 updateInstance(entry.getValue());
             }
+        }
+        if (anyRecreated) {
+            visual.updateLight(pt);
         }
     }
 

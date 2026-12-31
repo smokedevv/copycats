@@ -46,14 +46,18 @@ public class CopycatCogWheelRenderer extends BracketedKineticBlockEntityRenderer
         RenderType shaftType = getRenderType(be, ((IMultiStateCopycatBlockEntity) be).getMaterialItemStorage().getMaterialItem(CopycatCogWheelBlock.Part.SHAFT.getSerializedName()).material());
 
         Direction.Axis axis = getRotationAxisOf(be);
-        renderRotatingBuffer(be,
-                KineticCopycatRenderer.getRenderedBuffer(CCCopycatPartialModels.LARGE_COGWHEEL, (IMultiStateCopycatBlockEntity) be, "cogwheel"),
-                ms, buffer.getBuffer(type), light);
+        if (type != null) {
+            renderRotatingBuffer(be,
+                    KineticCopycatRenderer.getRenderedBuffer(CCCopycatPartialModels.LARGE_COGWHEEL, (IMultiStateCopycatBlockEntity) be, "cogwheel"),
+                    ms, buffer.getBuffer(type), light);
+        }
 
-        float angle = getAngleForLargeCogShaft(be, axis);
-        SuperByteBuffer shaft =
-                KineticCopycatRenderer.getRenderedBuffer(CCCopycatPartialModels.SHAFT, (IMultiStateCopycatBlockEntity) be, "shaft");
-        kineticRotationTransform(shaft, be, axis, angle, light);
-        shaft.renderInto(ms, buffer.getBuffer(shaftType));
+        if (shaftType != null) {
+            float angle = getAngleForLargeCogShaft(be, axis);
+            SuperByteBuffer shaft =
+                    KineticCopycatRenderer.getRenderedBuffer(CCCopycatPartialModels.SHAFT, (IMultiStateCopycatBlockEntity) be, "shaft");
+            kineticRotationTransform(shaft, be, axis, angle, light);
+            shaft.renderInto(ms, buffer.getBuffer(shaftType));
+        }
     }
 }

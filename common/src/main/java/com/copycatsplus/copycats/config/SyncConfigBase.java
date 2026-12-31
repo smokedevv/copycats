@@ -44,10 +44,26 @@ public abstract class SyncConfigBase extends ConfigBase {
             for (ConfigBase child : children) {
                 if (child instanceof SyncConfigBase syncChild) {
                     CompoundTag nbt = config.getCompound(child.getName());
-                    syncChild.readSyncConfig(nbt);
+                    syncChild.setSyncConfig(nbt);
                 }
             }
         readSyncConfig(config);
+    }
+
+    public final void clearSyncConfig() {
+        if (children != null)
+            for (ConfigBase child : children) {
+                if (child instanceof SyncConfigBase syncChild) {
+                    syncChild.clearSyncConfig();
+                }
+            }
+        onClearSyncConfig();
+    }
+
+    /**
+     * Clear any server-synced config overrides when disconnecting from a server.
+     */
+    protected void onClearSyncConfig() {
     }
 
     /**

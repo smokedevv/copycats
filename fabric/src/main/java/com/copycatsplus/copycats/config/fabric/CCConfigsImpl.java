@@ -30,10 +30,10 @@ public class CCConfigsImpl extends CCConfigs {
         common = register(CCommon::new, ModConfig.Type.COMMON);
         server = register(CServer::new, ModConfig.Type.SERVER);
 
-        for (Map.Entry<ModConfig.Type, ConfigBase> pair : CONFIGS.entrySet())
-            NeoForgeConfigRegistry.INSTANCE.register(Copycats.MODID, pair.getKey(), pair.getValue().specification);
-
         NeoForgeModConfigEvents.loading(Copycats.MODID).register(CCConfigsImpl::onLoad);
         NeoForgeModConfigEvents.reloading(Copycats.MODID).register(CCConfigsImpl::onReload);
+
+        for (Map.Entry<ModConfig.Type, ConfigBase> pair : CONFIGS.entrySet())
+            NeoForgeConfigRegistry.INSTANCE.register(Copycats.MODID, pair.getKey(), pair.getValue().specification);
     }
 }

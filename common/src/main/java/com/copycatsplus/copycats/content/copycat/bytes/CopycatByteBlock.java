@@ -241,18 +241,24 @@ public class CopycatByteBlock extends WaterloggedMultiStateCopycatBlock implemen
 
     @Override
     public InteractionResult onSneakWrenched(BlockState state, UseOnContext context) {
-        onWrenched(state, context);
+        Level world = context.getLevel();
+        BlockPos pos = context.getClickedPos();
+        Player player = context.getPlayer();
+        if (player != null && (!player.mayBuild() || !world.mayInteract(player, pos)))
+            return InteractionResult.PASS;
+
         int byteCount = 0;
         for (Byte bite : allBytes) {
             if (state.getValue(byByte(bite))) byteCount++;
         }
         if (byteCount <= 1) return super.onSneakWrenched(state, context);
 
-        Level world = context.getLevel();
-        BlockPos pos = context.getClickedPos();
-        Player player = context.getPlayer();
         Vec3 bias = Vec3.atLowerCornerOf(context.getClickedFace().getNormal()).scale(-1 / 16f);
         Byte bite = getByteFromVec(context.getClickLocation().add(bias), context.getClickedPos());
+        if (!state.getValue(byByte(bite)))
+            return InteractionResult.PASS;
+
+        onWrenched(state, context);
         if (world instanceof ServerLevel) {
             if (player != null) {
                 List<ItemStack> drops = Block.getDrops(defaultBlockState().setValue(byByte(bite), true), (ServerLevel) world, pos, world.getBlockEntity(pos), player, context.getItemInHand());
@@ -412,7 +418,7 @@ public class CopycatByteBlock extends WaterloggedMultiStateCopycatBlock implemen
             if (rotation == Rotation.CLOCKWISE_90) {
                 return new Byte(this.x, this.z, !this.y);
             } else if (rotation == Rotation.CLOCKWISE_180) {
-                return new Byte(this.x, this.y, this.z);
+                return new Byte(this.x, !this.y, !this.z);
             } else if (rotation == Rotation.COUNTERCLOCKWISE_90) {
                 return new Byte(this.x, !this.z, this.y);
             } else {
@@ -436,7 +442,7 @@ public class CopycatByteBlock extends WaterloggedMultiStateCopycatBlock implemen
             if (rotation == Rotation.CLOCKWISE_90) {
                 return new Byte(this.y, !this.x, this.z);
             } else if (rotation == Rotation.CLOCKWISE_180) {
-                return new Byte(this.x, this.y, this.z);
+                return new Byte(!this.x, !this.y, this.z);
             } else if (rotation == Rotation.COUNTERCLOCKWISE_90) {
                 return new Byte(!this.y, this.x, this.z);
             } else {

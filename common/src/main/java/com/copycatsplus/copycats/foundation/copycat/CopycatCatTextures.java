@@ -72,6 +72,21 @@ public final class CopycatCatTextures {
     }
 
     /**
+     * Releases all generated cat textures and clears the cache (called on resource reload / disconnect).
+     */
+    public static void clearCache() {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft != null && minecraft.getTextureManager() != null) {
+            for (GeneratedTexture cached : CACHE.values()) {
+                if (cached.id != null) {
+                    minecraft.getTextureManager().release(cached.id);
+                }
+            }
+        }
+        CACHE.clear();
+    }
+
+    /**
      * @param material the material the cat carries
      * @return the texture to draw the cat with, or null if the material has no readable texture
      */
@@ -82,50 +97,68 @@ public final class CopycatCatTextures {
         GeneratedTexture cached = CACHE.get(material);
         if (cached != null) {
             // A resource reload stitches new sprites, the texture has to be built again then.
-            if (cached.particle == particle && minecraft.getTextureManager().getTexture(cached.id, null) == cached.texture) {
-                return cached.id;
+            if (cached.particle == particle) {
+                if (cached.id == null) {
+                    return null;
+                }
+                if (minecraft.getTextureManager().getTexture(cached.id, null) == cached.texture) {
+                    return cached.id;
+                }
             }
-            minecraft.getTextureManager().release(cached.id);
+            if (cached.id != null) {
+                minecraft.getTextureManager().release(cached.id);
+            }
             CACHE.remove(material);
         }
 
-        NativeImage art = read(COPYCAT_CAT_TEXTURE);
-        if (art == null) {
-            return null;
-        }
-
+        NativeImage art = null;
         List<NativeImage> owned = new ArrayList<>();
-        Map<Direction, MaterialFace> sides = new EnumMap<>(Direction.class);
-        MaterialFace fallback = materialFace(particle, -1, owned);
-        if (fallback == null) {
+        NativeImage composed = null;
+        boolean transferredToTexture = false;
+        try {
+            art = read(COPYCAT_CAT_TEXTURE);
+            if (art == null) {
+                CACHE.put(material, new GeneratedTexture(null, null, particle));
+                return null;
+            }
+
+            Map<Direction, MaterialFace> sides = new EnumMap<>(Direction.class);
+            MaterialFace fallback = materialFace(particle, -1, owned);
+            if (fallback == null) {
+                CACHE.put(material, new GeneratedTexture(null, null, particle));
+                return null;
+            }
+            BakedModel model = minecraft.getModelManager().getBlockModelShaper().getBlockModel(material);
+            for (Direction direction : Direction.values()) {
+                MaterialFace face = sideOf(minecraft, model, material, direction, owned);
+                sides.put(direction, face != null ? face : fallback);
+            }
+
+            int scale = 1;
+            for (MaterialFace face : sides.values()) {
+                scale = Math.max(scale, Math.round(face.width / (float) BLOCK_TEXELS));
+            }
+            scale = Math.min(scale, MAX_SCALE);
+
+            composed = compose(art, sides, fallback, scale);
+            DynamicTexture texture = new DynamicTexture(composed);
+            transferredToTexture = true;
+
+            ResourceLocation spriteId = particle.contents().name();
+            ResourceLocation id = ResourceLocation.fromNamespaceAndPath("copycats", "dynamic/cat/" + sanitize(spriteId) + "_" + generatedTextures++);
+            minecraft.getTextureManager().register(id, texture);
+            CACHE.put(material, new GeneratedTexture(id, texture, particle));
+            return id;
+        } catch (RuntimeException e) {
+            CACHE.put(material, new GeneratedTexture(null, null, particle));
+            return null;
+        } finally {
             close(art);
             owned.forEach(CopycatCatTextures::close);
-            return null;
+            if (!transferredToTexture) {
+                close(composed);
+            }
         }
-        BakedModel model = minecraft.getModelManager().getBlockModelShaper().getBlockModel(material);
-        for (Direction direction : Direction.values()) {
-            MaterialFace face = sideOf(minecraft, model, material, direction, owned);
-            sides.put(direction, face != null ? face : fallback);
-        }
-
-        int scale = 1;
-        for (MaterialFace face : sides.values()) {
-            scale = Math.max(scale, Math.round(face.width / (float) BLOCK_TEXELS));
-        }
-        scale = Math.min(scale, MAX_SCALE);
-
-        NativeImage composed = compose(art, sides, fallback, scale);
-        close(art);
-        owned.forEach(CopycatCatTextures::close);
-
-        DynamicTexture texture = new DynamicTexture(composed);
-        texture.upload();
-
-        ResourceLocation spriteId = particle.contents().name();
-        ResourceLocation id = ResourceLocation.fromNamespaceAndPath("copycats", "dynamic/cat/" + sanitize(spriteId) + "_" + generatedTextures++);
-        minecraft.getTextureManager().register(id, texture);
-        CACHE.put(material, new GeneratedTexture(id, texture, particle));
-        return id;
     }
 
     // region material
@@ -344,9 +377,13 @@ public final class CopycatCatTextures {
         double minLuminance = 1.0;
         double maxLuminance = 0.0;
 
+        int artWidth = art.getWidth();
+        int artHeight = art.getHeight();
         for (int y = 0; y < CAT_TEXTURE_HEIGHT; y++) {
             for (int x = 0; x < CAT_TEXTURE_WIDTH; x++) {
-                int rgba = art.getPixelRGBA(x, y);
+                int artX = Math.min(artWidth - 1, x * artWidth / CAT_TEXTURE_WIDTH);
+                int artY = Math.min(artHeight - 1, y * artHeight / CAT_TEXTURE_HEIGHT);
+                int rgba = art.getPixelRGBA(artX, artY);
                 if (alpha(rgba) == 0) {
                     continue;
                 }

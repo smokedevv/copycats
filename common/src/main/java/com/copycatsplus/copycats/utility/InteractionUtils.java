@@ -57,9 +57,8 @@ public class InteractionUtils {
         if (!player.isShiftKeyDown() && player.mayBuild()) {
             IPlacementHelper placementHelper = PlacementHelpers.get(placementHelperId);
             if (placementHelper.matchesItem(heldItem)) {
-                placementHelper.getOffset(player, world, state, pos, ray)
+                return placementHelper.getOffset(player, world, state, pos, ray)
                         .placeInWorld(world, (BlockItem) heldItem.getItem(), player, hand, ray);
-                return ItemInteractionResult.SUCCESS;
             }
         }
         return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;

@@ -28,11 +28,22 @@ public class CCKeysImpl {
     // fabric: from create: sometimes after opening the toolbox menu, alt gets stuck as pressed until a screen is opened.
     // why is this needed? why did this only just now break? Good questions! I wish I knew.
     public static void fixBinds() {
-        long window = Minecraft.getInstance().getWindow().getWindow();
+        Minecraft mc = Minecraft.getInstance();
+        long window = mc.getWindow().getWindow();
+        boolean inGame = mc.screen == null;
         for (CCKeys key : CCKeys.values()) {
             if (key.keybind == null || key.keybind.isUnbound())
                 continue;
-            key.keybind.setDown(InputConstants.isKeyDown(window, getBoundCode(key)));
+            if (!inGame) {
+                key.keybind.setDown(false);
+                continue;
+            }
+            InputConstants.Key boundKey = KeyBindingHelper.getBoundKeyOf(key.keybind);
+            if (boundKey.getType() == InputConstants.Type.MOUSE) {
+                key.keybind.setDown(CCKeys.isMouseButtonDown(boundKey.getValue()));
+            } else if (boundKey.getType() == InputConstants.Type.KEYSYM) {
+                key.keybind.setDown(InputConstants.isKeyDown(window, boundKey.getValue()));
+            }
         }
     }
 }

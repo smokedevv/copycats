@@ -87,7 +87,7 @@ public class CopycatModelFabric extends BakedModelWrapperWithData {
 
     @Override
     public @NotNull ChunkRenderTypeSet getRenderTypes(@NotNull BlockState state, @NotNull RandomSource rand, @NotNull ModelData data) {
-        ChunkRenderTypeSet renderTypes = allRenderTypes;
+        ChunkRenderTypeSet renderTypes = ChunkRenderTypeSet.none();
         Map<String, BlockState> materials = getMaterials(data);
         prepareModelCore(state, rand, data);
         for (CopycatModelCore.ModelEntry entry : entries) {
@@ -104,7 +104,7 @@ public class CopycatModelFabric extends BakedModelWrapperWithData {
                 renderTypes = ChunkRenderTypeSet.union(renderTypes, model.getRenderTypes(state, rand, data));
             }
         }
-        return renderTypes;
+        return renderTypes.isEmpty() ? ChunkRenderTypeSet.of(RenderType.solid()) : renderTypes;
     }
 
     @Override
@@ -133,10 +133,12 @@ public class CopycatModelFabric extends BakedModelWrapperWithData {
         if (copycatBlock instanceof IMultiStateCopycatBlock multiStateBlock) {
             Map<String, ModelData> wrappedDataMap = new HashMap<>();
             Map<String, OcclusionData> occlusionMap = new HashMap<>();
+            BlockEntity rawBE = world.getBlockEntity(pos);
+            IMultiStateCopycatBlockEntity multiStateBE = rawBE instanceof IMultiStateCopycatBlockEntity mbe ? mbe : null;
             for (Map.Entry<String, BlockState> s : materials.entrySet()) {
                 Vec3i inner = multiStateBlock.getVectorFromProperty(state, s.getKey());
-                boolean enableCT = !(world.getBlockEntity(pos) instanceof IMultiStateCopycatBlockEntity);
-                if ((world.getBlockEntity(pos) instanceof IMultiStateCopycatBlockEntity multiStateBE)) {
+                boolean enableCT = multiStateBE == null;
+                if (multiStateBE != null) {
                     if (multiStateBE.getMaterialItemStorage().getMaterialItem(s.getKey()) != null)
                         try {
                             enableCT = multiStateBE.getMaterialItemStorage().getMaterialItem(s.getKey()).enableCT();
@@ -178,12 +180,12 @@ public class CopycatModelFabric extends BakedModelWrapperWithData {
             );
             builder.with(OCCLUSION_PROPERTY, occlusionMap);
 
+            BlockEntity be = world.getBlockEntity(pos);
+            boolean ctEnabled = !(be instanceof ICopycatBlockEntity copycatBE) || copycatBE.isCTEnabled();
             FilteredBlockAndTintGetterFabric filteredWorld = FilteredBlockAndTintGetterFabric.create(isVirtual, blockEntityData, world, pos,
                     targetPos -> {
-                        BlockEntity be = world.getBlockEntity(pos);
-                        if (be instanceof ICopycatBlockEntity copycatBE)
-                            if (!copycatBE.isCTEnabled())
-                                return false;
+                        if (!ctEnabled)
+                            return false;
                         return copycatBlock.canConnectTexturesToward(world, pos, targetPos, state);
                     });
             Map<String, ModelData> wrappedDataMap = Map.of(
@@ -382,7 +384,7 @@ public class CopycatModelFabric extends BakedModelWrapperWithData {
 
         @Override
         public List<CopycatRenderContextBakedQuad.CopycatBakedQuad> getQuads(BlockState state, @NotNull RandomSource rand, @NotNull ModelData data, RenderType renderType) {
-            if (Objects.equals(this.state, state) && this.rand == rand && this.data == data && this.renderType == renderType && this.result != null) {
+            if (data != ModelData.EMPTY && Objects.equals(this.state, state) && this.rand == rand && this.data == data && this.renderType == renderType && this.result != null) {
                 return result;
             }
             this.state = state;

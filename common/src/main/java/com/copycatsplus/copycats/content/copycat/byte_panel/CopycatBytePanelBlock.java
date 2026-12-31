@@ -230,19 +230,26 @@ public class CopycatBytePanelBlock extends WaterloggedMultiStateCopycatBlock imp
 
     @Override
     public InteractionResult onSneakWrenched(BlockState state, UseOnContext context) {
-        onWrenched(state, context);
+        var level = context.getLevel();
+        BlockPos pos = context.getClickedPos();
+        Player player = context.getPlayer();
+        if (player != null && (!player.mayBuild() || !level.mayInteract(player, pos)))
+            return InteractionResult.PASS;
+
         int byteCount = 0;
         for (String property : storageProperties()) {
             if (state.getValue(fromProperty(property))) byteCount++;
         }
         if (byteCount <= 1) return super.onSneakWrenched(state, context);
 
-        String property = getPropertyFromInteraction(state, context.getLevel(), context.getClickedPos(), context.getClickLocation(), context.getClickedFace(), true);
-        if (context.getLevel() instanceof ServerLevel world) {
-            Player player = context.getPlayer();
-            BlockPos pos = context.getClickedPos();
+        String property = getPropertyFromInteraction(state, level, pos, context.getClickLocation(), context.getClickedFace(), true);
+        if (!state.getValue(fromProperty(property)))
+            return InteractionResult.PASS;
+
+        onWrenched(state, context);
+        if (level instanceof ServerLevel world) {
             if (player != null) {
-                List<ItemStack> drops = Block.getDrops(defaultBlockState().setValue(fromProperty(property), true), (ServerLevel) world, pos, world.getBlockEntity(pos), player, context.getItemInHand());
+                List<ItemStack> drops = Block.getDrops(defaultBlockState().setValue(fromProperty(property), true), world, pos, world.getBlockEntity(pos), player, context.getItemInHand());
                 if (!player.isCreative()) {
                     for (ItemStack drop : drops) {
                         player.getInventory().placeItemBackInInventory(drop);

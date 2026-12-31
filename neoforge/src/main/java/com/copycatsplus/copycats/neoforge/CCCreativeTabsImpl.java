@@ -58,12 +58,15 @@ public class CCCreativeTabsImpl extends CCCreativeTabs {
                     .filter(x -> !FeatureToggle.isEnabled(x.getId()))
                     .map(ItemProviderEntry::asItem)
                     .collect(Collectors.toSet());
+            java.util.List<ItemStack> toRemove = new java.util.ArrayList<>();
             event.getSearchEntries().forEach(itemStack -> {
-                if (hiddenItems.contains(itemStack.getItem())) {
-                    if (event.getTab().contains(itemStack))
-                        event.remove(itemStack, CreativeModeTab.TabVisibility.SEARCH_TAB_ONLY);
+                if (hiddenItems.contains(itemStack.getItem()) && event.getTab().contains(itemStack)) {
+                    toRemove.add(itemStack);
                 }
             });
+            for (ItemStack itemStack : toRemove) {
+                event.remove(itemStack, CreativeModeTab.TabVisibility.SEARCH_TAB_ONLY);
+            }
         }
     }
 

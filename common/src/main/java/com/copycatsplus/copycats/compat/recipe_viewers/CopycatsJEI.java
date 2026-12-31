@@ -29,6 +29,7 @@ public class CopycatsJEI implements IModPlugin {
     @Override
     public void onRuntimeAvailable(IJeiRuntime jeiRuntime) {
         MANAGER = jeiRuntime.getIngredientManager();
+        refreshItemList();
     }
 
     /**

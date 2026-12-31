@@ -67,9 +67,8 @@ public class CCCreativeTabsImpl extends CCCreativeTabs {
                 ResourceLocation.fromNamespaceAndPath(Copycats.MODID, "functional"), FUNCTIONAL_TAB).key();
     }
 
-    // Search tab filtering - remove disabled items from search tab
-    public static void modifySearchTabEntries(net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent component) {
-        // This is handled differently on Fabric - we filter in displayItems lambda
+    // Search tab filtering - handled in displayItems lambda on Fabric
+    public static void modifySearchTabEntries(Object component) {
     }
 
     public static CreativeModeTab getBaseTab() {

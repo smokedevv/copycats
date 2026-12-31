@@ -59,7 +59,6 @@ import static com.copycatsplus.copycats.foundation.copycat.ICopycatBlock.getMate
         CopycatShaftBlock.class,
         CopycatFluidPipeBlock.class,
         CopycatGlassFluidPipeBlock.class,
-        CopycatDoorBlock.class,
         CopycatSlidingDoorBlock.class,
         CopycatPaneBlock.class
 })

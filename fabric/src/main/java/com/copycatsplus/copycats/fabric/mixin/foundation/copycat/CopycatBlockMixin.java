@@ -139,22 +139,27 @@ public abstract class CopycatBlockMixin extends Block implements IBlockExtension
     public ItemStack getPickedStack(BlockState state, BlockGetter level, BlockPos pos, @Nullable Player player, @Nullable HitResult result) {
         BlockState material = getMaterial(level, pos);
         if (AllBlocks.COPYCAT_BASE.has(material) || player != null && player.isShiftKeyDown())
-            return this.getCloneItemStack((LevelReader) level, pos, state);
+            return level instanceof LevelReader lr ? this.getCloneItemStack(lr, pos, state) : new ItemStack(this);
         return maybeMaterialAs(
                 level, pos, BlockPickInteractionAware.class,
                 (mat, block) -> block.getPickedStack(mat, level, pos, player, result),
-                mat -> mat.getBlock().getCloneItemStack((LevelReader) level, pos, mat)
+                mat -> level instanceof LevelReader lr ? mat.getBlock().getCloneItemStack(lr, pos, mat) : new ItemStack(mat.getBlock())
         );
     }
 
     @Override
     public boolean addLandingEffects(BlockState state1, ServerLevel level, BlockPos pos, BlockState state2,
                                      LivingEntity entity, int numberOfParticles) {
-        return maybeMaterialAs(
+        if (maybeMaterialAs(
                 level, pos, IBlockExtension.class, // duplicate material is not a bug
                 (material, block) -> block.addLandingEffects(material, level, pos, material, entity, numberOfParticles),
                 material -> false // default to vanilla, true cancels
-        );
+        )) {
+            return true;
+        }
+        BlockState material = getMaterial(level, pos);
+        level.sendParticles(new net.minecraft.core.particles.BlockParticleOption(net.minecraft.core.particles.ParticleTypes.BLOCK, material), entity.getX(), entity.getY(), entity.getZ(), numberOfParticles, 0.0f, 0.0f, 0.0f, 0.15f);
+        return true;
     }
 
     @Override

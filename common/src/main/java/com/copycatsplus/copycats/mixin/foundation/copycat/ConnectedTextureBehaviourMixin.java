@@ -36,6 +36,8 @@ public class ConnectedTextureBehaviourMixin {
             reader = accessor.wrapped; // get the true reader, not the one filtered by copycats
         }
         if (reader instanceof ScaledBlockAndTintGetter accessor) {
+            pos = accessor.getTruePos(pos);
+            otherPos = accessor.getTruePos(otherPos);
             reader = accessor.getWrapped();
         }
         BlockState selfState = reader.getBlockState(pos);
@@ -76,8 +78,10 @@ public class ConnectedTextureBehaviourMixin {
     )
     private BlockState getAppearanceForBlockingLogic(ConnectedTextureBehaviour instance, BlockAndTintGetter reader, BlockState reference, Direction face, BlockPos fromPos, BlockPos toPos, Operation<BlockState> original) {
         CopycatExternalContext.setForBlockingLogic(true);
-        BlockState state = original.call(instance, reader, reference, face, fromPos, toPos);
-        CopycatExternalContext.setForBlockingLogic(false);
-        return state;
+        try {
+            return original.call(instance, reader, reference, face, fromPos, toPos);
+        } finally {
+            CopycatExternalContext.setForBlockingLogic(false);
+        }
     }
 }

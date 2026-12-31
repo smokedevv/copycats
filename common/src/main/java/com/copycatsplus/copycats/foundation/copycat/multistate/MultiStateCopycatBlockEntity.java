@@ -102,6 +102,7 @@ public class MultiStateCopycatBlockEntity extends SmartBlockEntity implements IM
             MaterialItemStorage.MaterialItem materialItem = materialItemStorage.getMaterialItem(firstProperty);
             materialItem.setMaterial(copycatBlockEntity.getMaterial());
             materialItem.setConsumedItem(copycatBlockEntity.getConsumedItem());
+            materialItem.setEnableCT(copycatBlockEntity.isCTEnabled());
 
             //Sets only the material so that it looks the same as the old blocks but wont give you free items
             for (String property : mscb.storageProperties()) {
@@ -110,6 +111,7 @@ public class MultiStateCopycatBlockEntity extends SmartBlockEntity implements IM
                         MaterialItemStorage.MaterialItem store = materialItemStorage.getMaterialItem(property);
                         store.setMaterial(copycatBlockEntity.getMaterial());
                         store.setConsumedItem(ItemStack.EMPTY);
+                        store.setEnableCT(copycatBlockEntity.isCTEnabled());
                     }
                 }
             }

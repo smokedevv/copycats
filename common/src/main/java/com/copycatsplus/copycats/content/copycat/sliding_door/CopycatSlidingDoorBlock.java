@@ -59,10 +59,47 @@ public class CopycatSlidingDoorBlock extends SlidingDoorBlock implements ICopyca
 
     @Override
     public InteractionResult onSneakWrenched(BlockState state, UseOnContext context) {
-        return InteractionUtils.sequential(
-                () -> ICopycatBlock.super.onSneakWrenched(state, context),
-                () -> super.onSneakWrenched(state, context)
+        Level level = context.getLevel();
+        BlockPos pos = context.getClickedPos();
+        Player player = context.getPlayer();
+        if (player != null && (!player.mayBuild() || !level.mayInteract(player, pos)))
+            return InteractionResult.PASS;
+
+        BlockPos otherPos = state.getValue(HALF) == DoubleBlockHalf.UPPER ? pos.below() : pos.above();
+        BlockState otherState = level.getBlockState(otherPos);
+        boolean hasOtherHalf = otherState.is(this);
+        if (level.isClientSide())
+            return InteractionResult.SUCCESS;
+
+        BlockPos removePos = (state.getValue(HALF) == DoubleBlockHalf.UPPER && hasOtherHalf) ? otherPos : pos;
+        BlockState removeState = (removePos == pos) ? state : otherState;
+        BlockPos pairedPos = (removePos == pos) ? otherPos : pos;
+
+        ICopycatBlockEntity pairedBE = hasOtherHalf ? getCopycatBlockEntity(level, pairedPos) : null;
+        ItemStack pairedConsumed = pairedBE != null ? pairedBE.getConsumedItem().copy() : ItemStack.EMPTY;
+        if (pairedBE != null && !pairedConsumed.isEmpty()) {
+            pairedBE.setConsumedItemInternal(ItemStack.EMPTY);
+        }
+
+        UseOnContext targetContext = removePos == pos ? context : new UseOnContext(
+                level,
+                player,
+                context.getHand(),
+                context.getItemInHand(),
+                new BlockHitResult(context.getClickLocation(), context.getClickedFace(), removePos, context.isInside())
         );
+        InteractionResult result = InteractionUtils.sequential(
+                () -> ICopycatBlock.super.onSneakWrenched(removeState, targetContext),
+                () -> super.onSneakWrenched(removeState, targetContext)
+        );
+        if (level.getBlockState(removePos).is(this)) {
+            if (pairedBE != null && !pairedConsumed.isEmpty()) {
+                pairedBE.setConsumedItemInternal(pairedConsumed);
+            }
+        } else if (player != null && !player.isCreative() && !pairedConsumed.isEmpty()) {
+            player.getInventory().placeItemBackInInventory(pairedConsumed);
+        }
+        return result;
     }
 
     @Override
@@ -91,10 +128,21 @@ public class CopycatSlidingDoorBlock extends SlidingDoorBlock implements ICopyca
 
     @Override
     public InteractionResult toggleCT(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hitResult) {
+        if (player == null || !player.mayBuild() || !level.mayInteract(player, pos))
+            return InteractionResult.PASS;
         if (player.isShiftKeyDown()) {
             if (!canToggleCT(state, level, pos))
                 return InteractionResult.PASS;
-            level.setBlock(pos, state.cycle(CT), 3);
+            BlockState newState = state.cycle(CT);
+            level.setBlock(pos, newState, 3);
+            BlockPos otherPos = state.getValue(HALF) == DoubleBlockHalf.UPPER ? pos.below() : pos.above();
+            BlockState otherState = level.getBlockState(otherPos);
+            if (otherState.is(this)) {
+                level.setBlock(otherPos, otherState.setValue(CT, newState.getValue(CT)), 3);
+                if (level.getBlockEntity(otherPos) instanceof ICopycatBlockEntity otherBe) {
+                    BlockEntityUtils.redraw((BlockEntity) otherBe);
+                }
+            }
             BlockEntity be = level.getBlockEntity(pos);
             if (!(be instanceof ICopycatBlockEntity fbe))
                 return InteractionResult.PASS;
@@ -123,6 +171,15 @@ public class CopycatSlidingDoorBlock extends SlidingDoorBlock implements ICopyca
 
     @Override
     public BlockState playerWillDestroy(@NotNull Level level, @NotNull BlockPos pos, @NotNull BlockState state, @NotNull Player player) {
+        if (player.isCreative()) {
+            BlockPos otherPos = state.getValue(HALF) == DoubleBlockHalf.UPPER ? pos.below() : pos.above();
+            if (level.getBlockState(otherPos).is(this)) {
+                ICopycatBlockEntity otherBE = getCopycatBlockEntity(level, otherPos);
+                if (otherBE != null) {
+                    otherBE.setConsumedItem(ItemStack.EMPTY);
+                }
+            }
+        }
         super.playerWillDestroy(level, pos, state, player);
         ICopycatBlock.super.playerWillDestroy(level, pos, state, player);
         return state;

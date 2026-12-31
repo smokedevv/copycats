@@ -43,6 +43,9 @@ public class SchematicannonBlockEntityMixin {
     private boolean shouldPlace(SchematicannonBlockEntity instance, Operation<Boolean> original, BlockPos pos, BlockState state, BlockEntity be, BlockState toReplace,
                                 BlockState toReplaceOther, boolean isNormalCube) {
         boolean originalReplace = original.call(instance);
-        return originalReplace || (state.getBlock() instanceof ICopycatBlock && state.hasProperty(DOUBLE_BLOCK_HALF) && state.getValue(DOUBLE_BLOCK_HALF) == DoubleBlockHalf.UPPER);
+        return originalReplace || (state.getBlock() instanceof ICopycatBlock
+                && state.hasProperty(DOUBLE_BLOCK_HALF)
+                && state.getValue(DOUBLE_BLOCK_HALF) == DoubleBlockHalf.UPPER
+                && toReplace.getBlock() instanceof ICopycatBlock);
     }
 }

@@ -103,12 +103,13 @@ public class CopycatSlopeLayerBlock extends CCWaterloggedCopycatBlock implements
 
     @Override
     public InteractionResult onSneakWrenched(BlockState state, UseOnContext context) {
-        if (state.getValue(LAYERS) <= 1)
-            return super.onSneakWrenched(state, context);
-
         Level world = context.getLevel();
         BlockPos pos = context.getClickedPos();
         Player player = context.getPlayer();
+        if (player != null && (!player.mayBuild() || !world.mayInteract(player, pos)))
+            return InteractionResult.PASS;
+        if (state.getValue(LAYERS) <= 1)
+            return super.onSneakWrenched(state, context);
         if (world instanceof ServerLevel serverLevel) {
             if (player != null && !player.isCreative()) {
                 // Respect loot tables
@@ -142,15 +143,16 @@ public class CopycatSlopeLayerBlock extends CCWaterloggedCopycatBlock implements
     @Override
     public BlockState transform(BlockState state, StructureTransform transform) {
         // todo: vertical slope layer not supported yet
-        if (transform.rotationAxis != null && transform.rotationAxis != Direction.Axis.Y && (transform.rotation == Rotation.CLOCKWISE_90 || transform.rotation == Rotation.COUNTERCLOCKWISE_90))
-            transform.rotation = Rotation.NONE;
+        if (transform.rotationAxis != null && transform.rotationAxis != Direction.Axis.Y && (transform.rotation == Rotation.CLOCKWISE_90 || transform.rotation == Rotation.COUNTERCLOCKWISE_90)) {
+            transform = new StructureTransform(transform.offset, transform.rotationAxis, Rotation.NONE, transform.mirror);
+        }
         return BlockUtils.transformStepLikeHorizontal(state, transform, defaultBlockState());
     }
 
     @Override
     public boolean isPathfindable(@NotNull BlockState pState, @NotNull PathComputationType pType) {
         return switch (pType) {
-            case LAND -> pState.getValue(LAYERS) < 5 && pState.getValue(FACING).equals(UP);
+            case LAND -> pState.getValue(LAYERS) < 5 && pState.getValue(HALF) == Half.BOTTOM;
             default -> false;
         };
     }

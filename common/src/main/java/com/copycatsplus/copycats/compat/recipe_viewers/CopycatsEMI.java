@@ -19,6 +19,16 @@ public class CopycatsEMI implements EmiPlugin {
     @Override
     public void register(EmiRegistry emiRegistry) {
         REGISTRY = emiRegistry;
+        CCCreativeTabs.DECORATIVE.stream()
+                .filter(x -> !FeatureToggle.isEnabled(x.getId()))
+                .map(ItemProviderEntry::asStack)
+                .map(EmiStack::of)
+                .forEach(emiRegistry::removeEmiStacks);
+        CCCreativeTabs.FUNCTIONAL.stream()
+                .filter(x -> !FeatureToggle.isEnabled(x.getId()))
+                .map(ItemProviderEntry::asStack)
+                .map(EmiStack::of)
+                .forEach(emiRegistry::removeEmiStacks);
     }
 
     //Currently doesn't refresh. But does update on world join but now at least the stacks vanish whereas before this plugin they didnt

@@ -1,45 +1,40 @@
 package com.copycatsplus.copycats.fabric;
 
 import com.copycatsplus.copycats.Copycats;
+import com.copycatsplus.copycats.config.CCConfigs;
+import com.copycatsplus.copycats.config.SyncConfigBase;
 import com.copycatsplus.copycats.datagen.recipes.fabric.CCCraftingConditions;
 import com.copycatsplus.copycats.utility.LogicalSidedProvider;
-import com.simibubi.create.foundation.event.bus.IEventBus;
-import net.fabricmc.api.ClientModInitializer;
+import net.createmod.catnip.config.ConfigBase;
 import net.fabricmc.api.ModInitializer;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerWorldEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.world.level.LevelAccessor;
-import net.minecraft.world.level.chunk.LevelChunk;
 
-public class CopycatsImpl implements ModInitializer, ClientModInitializer {
+public class CopycatsImpl implements ModInitializer {
     @Override
     public void onInitialize() {
         Copycats.init();
         Copycats.getRegistrate().register();
+        CCCreativeTabsImpl.register();
 
         CCCraftingConditions.register();
         ServerLifecycleEvents.SERVER_STARTING.register(this::serverStarting);
-        ServerChunkEvents.CHUNK_UNLOAD.register(CopycatsImpl::onChunkUnload);
-        ServerWorldEvents.UNLOAD.register(CopycatsImpl::onLevelUnload);
-    }
-
-    @Override
-    public void onInitializeClient() {
-        // Register creative tabs on client - they're client-side only
-        CCCreativeTabsImpl.register();
+        ServerLifecycleEvents.SERVER_STOPPED.register(this::serverStopped);
+        ServerPlayConnectionEvents.JOIN.register((listener, sender, server) -> {
+            for (ConfigBase config : CCConfigs.CONFIGS.values()) {
+                if (config instanceof SyncConfigBase syncConfig) {
+                    syncConfig.syncToPlayer(listener.getPlayer());
+                }
+            }
+        });
     }
 
     private void serverStarting(MinecraftServer server) {
         LogicalSidedProvider.setServer(() -> server);
     }
 
-    static void onChunkUnload(LevelAccessor level, LevelChunk chunk) {
-        // Material store cleanup handled by Fabric's block entity system
-    }
-
-    static void onLevelUnload(Object source, LevelAccessor level) {
-        // Material store cleanup handled by Fabric's block entity system
+    private void serverStopped(MinecraftServer server) {
+        LogicalSidedProvider.setServer(null);
     }
 }

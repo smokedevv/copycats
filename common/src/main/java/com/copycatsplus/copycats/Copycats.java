@@ -4,6 +4,7 @@ import com.copycatsplus.copycats.config.CCConfigs;
 import com.copycatsplus.copycats.foundation.tooltip.CopycatDescription;
 import com.copycatsplus.copycats.network.CCPackets;
 import com.copycatsplus.copycats.utility.TooltipUtils;
+import com.simibubi.create.api.stress.BlockStressValues;
 import com.simibubi.create.foundation.data.CreateRegistrate;
 import com.simibubi.create.foundation.item.ItemDescription;
 import com.simibubi.create.foundation.item.KineticStats;
@@ -40,6 +41,9 @@ public class Copycats {
         CCItems.register();
 
         CCConfigs.register();
+
+        BlockStressValues.IMPACTS.registerProvider(block -> CCConfigs.server() != null ? CCConfigs.server().stress.getImpact(block) : null);
+        BlockStressValues.CAPACITIES.registerProvider(block -> CCConfigs.server() != null ? CCConfigs.server().stress.getCapacity(block) : null);
 
         CCPackets.register();
     }

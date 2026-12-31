@@ -192,7 +192,7 @@ tasks.register('verifyNoNeoForgeLeaks') {
                 if (!entry.name.endsWith('.class')) return
                 // ISO-8859-1 maps every byte to one char, so the ASCII type names survive verbatim.
                 def text = new String(zip.getInputStream(entry).bytes, 'ISO-8859-1')
-                def matcher = text =~ 'net/neoforged/[A-Za-z0-9/$_]+'
+                def matcher = text =~ 'net/neoforged/[A-Za-z0-9/$_]+|dev/engine_room/flywheel/api/event/ReloadLevelRendererEvent'
                 while (matcher.find()) {
                     def type = matcher.group(0)
                     if (!fcpProvided.any { type.startsWith(it) }) {

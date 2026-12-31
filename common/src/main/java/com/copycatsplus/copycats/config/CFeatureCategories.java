@@ -60,9 +60,19 @@ public class CFeatureCategories extends SyncConfigBase {
         synchronizedToggles = new HashMap<>();
         for (String key : nbt.getAllKeys()) {
             FeatureCategory category = FeatureCategory.byName(key);
-            synchronizedToggles.put(category, nbt.getBoolean(key));
+            if (category != null) {
+                synchronizedToggles.put(category, nbt.getBoolean(key));
+            }
         }
         FeatureToggle.refreshItemVisibility();
+    }
+
+    @Override
+    protected void onClearSyncConfig() {
+        if (synchronizedToggles != null) {
+            synchronizedToggles = null;
+            FeatureToggle.refreshItemVisibility();
+        }
     }
 
     @Override

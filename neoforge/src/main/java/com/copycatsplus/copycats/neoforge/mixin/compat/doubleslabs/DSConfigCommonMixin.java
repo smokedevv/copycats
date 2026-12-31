@@ -22,14 +22,14 @@ public class DSConfigCommonMixin {
     @Inject(method = "isBlacklistedHorizontalSlab", at = @At("HEAD"), cancellable = true, remap = false)
     private void copycats$alwaysBlacklistHorizontal(Block block, CallbackInfoReturnable<Boolean> cir) {
         if (block instanceof ICopycatBlock) {
-            cir.setReturnValue(false);
+            cir.setReturnValue(true);
         }
     }
 
     @Inject(method = "isBlacklistedVerticalSlab", at = @At("HEAD"), cancellable = true, remap = false)
     private void copycats$alwaysBlacklistVertical(Block block, CallbackInfoReturnable<Boolean> cir) {
         if (block instanceof ICopycatBlock) {
-            cir.setReturnValue(false);
+            cir.setReturnValue(true);
         }
     }
 }

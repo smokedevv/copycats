@@ -89,12 +89,13 @@ public class CopycatDescription {
         }
         if (shortDescription == null || longDescription == null)
             loadDescriptions(item);
+        int insertIndex = Math.min(1, tooltip.size());
         if (Screen.hasShiftDown()) {
             if (longDescription != null)
-                tooltip.addAll(1, longDescription);
+                tooltip.addAll(insertIndex, longDescription);
         } else {
             if (shortDescription != null)
-                tooltip.addAll(1, shortDescription);
+                tooltip.addAll(insertIndex, shortDescription);
         }
     }
 
@@ -121,9 +122,16 @@ public class CopycatDescription {
             if (!cachedLanguage.has(titleKey) || !cachedLanguage.has(descKey))
                 continue;
 
+            String template = cachedLanguage.getOrDefault(descKey);
+            String formatted;
+            try {
+                formatted = String.format(template, cachedArgs.get(characteristics.getSerializedName()).toArray());
+            } catch (IllegalFormatException e) {
+                formatted = template;
+            }
             descriptions.put(characteristics, Pair.of(
                     List.of(Component.literal("- " + cachedLanguage.getOrDefault(titleKey)).withStyle(GRAY)),
-                    TooltipHelper.cutStringTextComponent(String.format(cachedLanguage.getOrDefault(descKey), cachedArgs.get(characteristics.getSerializedName()).toArray()), FontHelper.Palette.STANDARD_CREATE)
+                    TooltipHelper.cutStringTextComponent(formatted, FontHelper.Palette.STANDARD_CREATE)
             ));
         }
     }

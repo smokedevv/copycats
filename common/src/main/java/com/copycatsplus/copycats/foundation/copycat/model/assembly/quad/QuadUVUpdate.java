@@ -52,10 +52,16 @@ public record QuadUVUpdate(QuadTransform... transforms) implements QuadTransform
         float v0 = quad.vertices.get(0).uv.v;
         float v1 = quad.vertices.get(1).uv.v;
 
+        double d30 = xyz3.distanceTo(xyz0);
+        double d10 = xyz1.distanceTo(xyz0);
+        if (d30 < 1e-6 || d10 < 1e-6) {
+            return;
+        }
+
         float uScale = (float) Math
-                .round((getUnInterpolatedU(sprite, u3) - getUnInterpolatedU(sprite, u0)) / xyz3.distanceTo(xyz0));
+                .round((getUnInterpolatedU(sprite, u3) - getUnInterpolatedU(sprite, u0)) / d30);
         float vScale = (float) Math
-                .round((getUnInterpolatedV(sprite, v1) - getUnInterpolatedV(sprite, v0)) / xyz1.distanceTo(xyz0));
+                .round((getUnInterpolatedV(sprite, v1) - getUnInterpolatedV(sprite, v0)) / d10);
 
         if (uScale == 0) {
             float v3 = quad.vertices.get(3).uv.v;
@@ -65,9 +71,9 @@ public record QuadUVUpdate(QuadTransform... transforms) implements QuadTransform
             vAxis = xyz3.copy().add(xyz2)
                     .scale(.5);
             uScale = (float) Math
-                    .round((getUnInterpolatedU(sprite, u1) - getUnInterpolatedU(sprite, u0)) / xyz1.distanceTo(xyz0));
+                    .round((getUnInterpolatedU(sprite, u1) - getUnInterpolatedU(sprite, u0)) / d10);
             vScale = (float) Math
-                    .round((getUnInterpolatedV(sprite, v3) - getUnInterpolatedV(sprite, v0)) / xyz3.distanceTo(xyz0));
+                    .round((getUnInterpolatedV(sprite, v3) - getUnInterpolatedV(sprite, v0)) / d30);
 
         }
 

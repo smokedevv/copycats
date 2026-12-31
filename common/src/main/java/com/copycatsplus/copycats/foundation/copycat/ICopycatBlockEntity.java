@@ -27,7 +27,6 @@ import net.minecraft.world.level.block.TrapDoorBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-import net.neoforged.neoforge.server.ServerLifecycleHooks;
 import org.jetbrains.annotations.ApiStatus;
 
 import javax.annotation.ParametersAreNonnullByDefault;
@@ -109,14 +108,15 @@ public interface ICopycatBlockEntity extends SpecialBlockEntityItemRequirement, 
 
     default void setMaterial(BlockState blockState) {
         BlockState wrapperState = getBlockState();
+        Level level = getLevel();
 
-        if (!getMaterial().is(blockState.getBlock()))
+        if (level != null && !getMaterial().is(blockState.getBlock()))
             for (Direction side : Iterate.directions) {
                 BlockPos neighbour = getBlockPos().relative(side);
-                BlockState neighbourState = getLevel().getBlockState(neighbour);
+                BlockState neighbourState = level.getBlockState(neighbour);
                 if (neighbourState != wrapperState)
                     continue;
-                if (!(getLevel().getBlockEntity(neighbour) instanceof ICopycatBlockEntity cbe))
+                if (!(level.getBlockEntity(neighbour) instanceof ICopycatBlockEntity cbe))
                     continue;
                 BlockState otherMaterial = cbe.getMaterial();
                 if (!otherMaterial.is(blockState.getBlock()))
@@ -190,32 +190,34 @@ public interface ICopycatBlockEntity extends SpecialBlockEntityItemRequirement, 
 
     static void read(ICopycatBlockEntity self, CompoundTag tag, HolderLookup.Provider registries, boolean clientPacket) {
         if (tag.contains("EnableCT")) // need to check because copycats migrated from C:Connected don't have this tag
-            self.setCTEnabled(tag.getBoolean("EnableCT"));
+            self.setCTEnabledInternal(tag.getBoolean("EnableCT"));
         else
-            self.setCTEnabled(true);
+            self.setCTEnabledInternal(true);
 
-        self.setConsumedItem(ItemStack.parseOptional(registries, (tag.getCompound("Item"))));
+        self.setConsumedItemInternal(ItemStack.parseOptional(registries, (tag.getCompound("Item"))));
 
         BlockState prevMaterial = self.getMaterial();
         if (!tag.contains("Material")) {
-            self.setConsumedItem(ItemStack.EMPTY);
+            self.setConsumedItemInternal(ItemStack.EMPTY);
             return;
         }
 
-        self.setMaterialInternal(NbtUtils.readBlockState(self.blockHolderGetter(), tag.getCompound("Material")));
+        BlockState readMaterial = NbtUtils.readBlockState(self.blockHolderGetter(), tag.getCompound("Material"));
+        if (readMaterial.is(Blocks.AIR)) {
+            readMaterial = AllBlocks.COPYCAT_BASE.getDefaultState();
+        }
+        self.setMaterialInternal(readMaterial);
 
         // Validate Material
         if (self.getMaterial() != null && !clientPacket) {
             BlockState blockState = self.getBlockState();
-            if (blockState == null)
-                return;
-            if (!(blockState.getBlock() instanceof ICopycatBlock cb))
-                return;
-            BlockState acceptedBlockState = cb.getAcceptedBlockState(self.getLevel(), self.getBlockPos(), self.getConsumedItem(), null);
-            if (acceptedBlockState != null && self.getMaterial().is(acceptedBlockState.getBlock()))
-                return;
-            self.setConsumedItem(ItemStack.EMPTY);
-            self.setMaterialInternal(AllBlocks.COPYCAT_BASE.getDefaultState());
+            if (blockState != null && blockState.getBlock() instanceof ICopycatBlock cb) {
+                BlockState acceptedBlockState = cb.getAcceptedBlockState(self.getLevel(), self.getBlockPos(), self.getConsumedItem(), null);
+                if (acceptedBlockState == null || !self.getMaterial().is(acceptedBlockState.getBlock())) {
+                    self.setConsumedItemInternal(ItemStack.EMPTY);
+                    self.setMaterialInternal(AllBlocks.COPYCAT_BASE.getDefaultState());
+                }
+            }
         }
 
         if (prevMaterial != self.getMaterial())

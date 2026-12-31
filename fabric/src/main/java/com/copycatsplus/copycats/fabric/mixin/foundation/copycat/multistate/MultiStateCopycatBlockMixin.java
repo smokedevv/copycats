@@ -113,7 +113,7 @@ public abstract class MultiStateCopycatBlockMixin extends Block implements IBloc
                                 : material.getBlock().getFriction()
                 );
             }
-            return bonus / count;
+            return count == 0 ? super.getFriction() : bonus / count;
         } else {
             return super.getFriction();
         }
@@ -127,14 +127,16 @@ public abstract class MultiStateCopycatBlockMixin extends Block implements IBloc
             IMultiStateCopycatBlockEntity copycatBE = copycatBlock.getCopycatBlockEntity(level, pos);
             if (copycatBE == null)
                 return state.getLightEmission();
-            copycatBE.getMaterialItemStorage().getAllMaterials().forEach(bs -> {
+            for (String property : copycatBE.getMaterialItemStorage().getAllProperties()) {
+                if (!copycatBlock.partExists(state, property)) continue;
+                BlockState bs = copycatBE.getMaterialItemStorage().getMaterialItem(property).material();
                 Block block = bs.getBlock();
                 if (block instanceof IBlockExtension ext) {
                     light.accumulateAndGet(ext.getLightEmission(bs, level, pos), Math::max);
                 } else {
                     light.accumulateAndGet(bs.getLightEmission(), Math::max);
                 }
-            });
+            }
             return light.get();
         } else {
             return state.getLightEmission();
@@ -149,14 +151,16 @@ public abstract class MultiStateCopycatBlockMixin extends Block implements IBloc
             IMultiStateCopycatBlockEntity copycatBE = copycatBlock.getCopycatBlockEntity(level, pos);
             if (copycatBE == null)
                 return super.getExplosionResistance();
-            copycatBE.getMaterialItemStorage().getAllMaterials().forEach(bs -> {
+            for (String property : copycatBE.getMaterialItemStorage().getAllProperties()) {
+                if (!copycatBlock.partExists(state, property)) continue;
+                BlockState bs = copycatBE.getMaterialItemStorage().getMaterialItem(property).material();
                 Block block = bs.getBlock();
                 if (block instanceof IBlockExtension ext) {
                     explosionResistance.accumulateAndGet(ext.getExplosionResistance(bs, level, pos, explosion), Math::max);
                 } else {
                     explosionResistance.accumulateAndGet(bs.getBlock().getExplosionResistance(), Math::max);
                 }
-            });
+            }
             return explosionResistance.get();
         } else {
             return super.getExplosionResistance();
@@ -194,7 +198,7 @@ public abstract class MultiStateCopycatBlockMixin extends Block implements IBloc
             return maybeMaterialAs(
                     level, pos, BlockPickInteractionAware.class, material,
                     (mat, block) -> block.getPickedStack(mat, level, pos, player, result),
-                    mat -> mat.getBlock().getCloneItemStack((LevelReader) level, pos, mat)
+                    mat -> level instanceof LevelReader lr ? mat.getBlock().getCloneItemStack(lr, pos, mat) : new ItemStack(mat.getBlock())
             );
         } else {
             return new ItemStack(state.getBlock());
@@ -211,9 +215,13 @@ public abstract class MultiStateCopycatBlockMixin extends Block implements IBloc
             if (copycatBE == null)
                 return false;
             BlockState mat = copycatBE.getMaterialItemStorage().getMaterialItem(property).material();
-            return maybeMaterialAs(level, pos, IBlockExtension.class,
+            if (maybeMaterialAs(level, pos, IBlockExtension.class,
                     mat, (material, block) -> block.addLandingEffects(material, level, pos, material, entity, numberOfParticles),
-                    (material) -> false);
+                    (material) -> false)) {
+                return true;
+            }
+            level.sendParticles(new net.minecraft.core.particles.BlockParticleOption(net.minecraft.core.particles.ParticleTypes.BLOCK, mat), entity.getX(), entity.getY(), entity.getZ(), numberOfParticles, 0.0f, 0.0f, 0.0f, 0.15f);
+            return true;
         } else {
             return false;
         }
@@ -245,23 +253,22 @@ public abstract class MultiStateCopycatBlockMixin extends Block implements IBloc
             IMultiStateCopycatBlockEntity copycatBE = copycatBlock.getCopycatBlockEntity(level, pos);
             if (copycatBE == null)
                 return state.is(BlockTags.ENCHANTMENT_POWER_PROVIDER) ? 1f : 0f;
-            copycatBE
-                    .getMaterialItemStorage()
-                    .getAllMaterials()
-                    .forEach(mat -> {
-                        Block block = mat.getBlock();
-                        if (block instanceof IBlockExtension ext) {
-                            bonus.accumulateAndGet(
-                                    ext.getEnchantPowerBonus(mat, level, pos),
-                                    Float::max
-                            );
-                        } else {
-                            bonus.accumulateAndGet(
-                                    mat.is(BlockTags.ENCHANTMENT_POWER_PROVIDER) ? 1f : 0f,
-                                    Float::max
-                            );
-                        }
-                    });
+            for (String property : copycatBE.getMaterialItemStorage().getAllProperties()) {
+                if (!copycatBlock.partExists(state, property)) continue;
+                BlockState mat = copycatBE.getMaterialItemStorage().getMaterialItem(property).material();
+                Block block = mat.getBlock();
+                if (block instanceof IBlockExtension ext) {
+                    bonus.accumulateAndGet(
+                            ext.getEnchantPowerBonus(mat, level, pos),
+                            Float::max
+                    );
+                } else {
+                    bonus.accumulateAndGet(
+                            mat.is(BlockTags.ENCHANTMENT_POWER_PROVIDER) ? 1f : 0f,
+                            Float::max
+                    );
+                }
+            }
             return bonus.get();
         }
         return state.is(BlockTags.ENCHANTMENT_POWER_PROVIDER) ? 1f : 0f;
@@ -274,8 +281,10 @@ public abstract class MultiStateCopycatBlockMixin extends Block implements IBloc
             String property = copycatBlock.getPropertyFromInteraction(pState, pLevel, pPos, hitResult, true);
 
             IMultiStateCopycatBlockEntity copycatBE = copycatBlock.getCopycatBlockEntity(pLevel, pPos);
-            if (copycatBE == null)
+            if (copycatBE == null) {
+                super.fallOn(pLevel, pState, pPos, pEntity, p_152430_);
                 return;
+            }
             BlockState material = copycatBE.getMaterialItemStorage().getMaterialItem(property).material();
             material.getBlock().fallOn(pLevel, material, pPos, pEntity, p_152430_);
         } else {

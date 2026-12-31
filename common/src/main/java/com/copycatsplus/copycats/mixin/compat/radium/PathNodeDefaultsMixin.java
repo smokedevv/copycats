@@ -16,12 +16,12 @@ import org.spongepowered.asm.mixin.injection.At;
  * Make sure Radium's pathfinding algorithm considers slabs properly, since they do not extend from {@link net.minecraft.world.level.block.SlabBlock}.
  */
 @ModMixin(requiredMods = {Mods.LITHIUM, Mods.RADIUM})
-@Mixin(targets = "me.jellysquid.mods.lithium.common.ai.pathing.PathNodeDefaults")
+@Mixin(targets = "net.caffeinemc.mods.lithium.common.ai.pathing.PathNodeDefaults")
 @Pseudo
 public class PathNodeDefaultsMixin {
     @WrapOperation(
             at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/state/BlockState;getBlock()Lnet/minecraft/world/level/block/Block;"),
-            method = "getNodeType(Lnet/minecraft/world/level/block/state/BlockState;)Lnet/minecraft/world/level/pathfinder/BlockPathTypes;",
+            method = "getNodeType(Lnet/minecraft/world/level/block/state/BlockState;)Lnet/minecraft/world/level/pathfinder/PathType;",
             require = 0
     )
     private static Block getWrappedBlock(BlockState instance, Operation<Block> original) {

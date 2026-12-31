@@ -58,7 +58,9 @@ public class ScaledBlockAndTintGetterFabric extends ScaledBlockAndTintGetter imp
         BlockPos truePos = getTruePos(pos);
         if (truePos.equals(origin))
             return renderData;
-        else if (wrapped instanceof FabricBlockView blockView) {
+        if (!filter.test(pos))
+            return null;
+        if (wrapped instanceof FabricBlockView blockView) {
             return blockView.getBlockEntityRenderData(truePos);
         }
         return null;

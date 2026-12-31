@@ -130,7 +130,9 @@ public class KineticCopycatRendererImpl {
 
         @Override
         public int getBlockTint(BlockPos pos, ColorResolver resolver) {
-            var registryAccess = net.minecraft.client.Minecraft.getInstance().getConnection().registryAccess();
+            var connection = net.minecraft.client.Minecraft.getInstance().getConnection();
+            if (connection == null) return -1;
+            var registryAccess = connection.registryAccess();
             var biomeRegistry = registryAccess.registryOrThrow(Registries.BIOME);
             var plainsBiome = biomeRegistry.getOrThrow(net.minecraft.world.level.biome.Biomes.PLAINS);
             return resolver.getColor(plainsBiome, pos.getX(), pos.getZ());
@@ -139,7 +141,11 @@ public class KineticCopycatRendererImpl {
         @Override
         @Nullable
         public Object getBlockEntityRenderAttachment(@NotNull BlockPos pos) {
-            return ((RenderAttachedBlockView) getWrappedLevel()).getBlockEntityRenderAttachment(pos);
+            if (!pos.equals(targetPos)) return null;
+            if (getWrappedLevel() instanceof RenderAttachedBlockView view) {
+                return view.getBlockEntityRenderAttachment(pos);
+            }
+            return null;
         }
 
         /**

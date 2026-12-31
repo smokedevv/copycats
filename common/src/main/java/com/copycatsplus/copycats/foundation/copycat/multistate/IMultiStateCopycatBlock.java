@@ -189,12 +189,14 @@ public interface IMultiStateCopycatBlock extends ICopycatBlock, IStateType {
 
     @Override
     default InteractionResult toggleCT(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hitResult) {
+        if (player == null || !player.mayBuild() || !level.mayInteract(player, pos))
+            return InteractionResult.PASS;
         if (player.isShiftKeyDown()) {
             if (!canToggleCT(state, level, pos))
                 return InteractionResult.PASS;
             String property = getPropertyFromInteraction(state, level, pos, hitResult, true);
             IMultiStateCopycatBlockEntity be = getCopycatBlockEntity(level, pos);
-            if (be == null)
+            if (be == null || !partExists(state, property))
                 return InteractionResult.PASS;
             be.setEnableCT(property, !be.getMaterialItemStorage().getMaterialItem(property).enableCT());
             BlockEntityUtils.redraw((BlockEntity) be);
@@ -205,6 +207,9 @@ public interface IMultiStateCopycatBlock extends ICopycatBlock, IStateType {
 
     @Override
     default InteractionResult onWrenched(BlockState state, UseOnContext context) {
+        Player player = context.getPlayer();
+        if (player != null && (!player.mayBuild() || !context.getLevel().mayInteract(player, context.getClickedPos())))
+            return InteractionResult.PASS;
         IMultiStateCopycatBlockEntity copycatBE = getCopycatBlockEntity(context.getLevel(), context.getClickedPos());
         if (copycatBE == null)
             return InteractionResult.PASS;
@@ -224,7 +229,7 @@ public interface IMultiStateCopycatBlock extends ICopycatBlock, IStateType {
         ItemStack consumedItem = material.consumedItem();
         if (!consumedItem.isEmpty()) {
             for (String prop : copycatBE.getMaterialItemStorage().getAllProperties()) {
-                if (prop.equals(property)) continue;
+                if (prop.equals(property) || !partExists(state, prop)) continue;
                 MaterialItemStorage.MaterialItem materialItem = copycatBE.getMaterialItemStorage().getMaterialItem(prop);
                 if (materialItem.material().getBlock().equals(material.material().getBlock()) && materialItem.consumedItem().isEmpty()) {
                     copycatBE.setConsumedItem(prop, consumedItem);
@@ -237,8 +242,7 @@ public interface IMultiStateCopycatBlock extends ICopycatBlock, IStateType {
         if (!copycatBE.getMaterialItemStorage().hasCustomMaterial(property))
             return InteractionResult.PASS;
 
-        Player player = context.getPlayer();
-        if (!player.isCreative())
+        if (player != null && !player.isCreative())
             player.getInventory()
                     .placeItemBackInInventory(consumedItem);
         context.getLevel()
@@ -256,6 +260,9 @@ public interface IMultiStateCopycatBlock extends ICopycatBlock, IStateType {
 
     @Override
     default ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hitResult) {
+        if (player == null || !player.mayBuild() || !level.mayInteract(player, pos))
+            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+
         // prioritize wrench interactions over others
         if (stack.is(TagUtils.getWrenchTag())) {
             InteractionResult result = AllItems.WRENCH.get().useOn(new UseOnContext(player, hand, hitResult));
@@ -264,9 +271,6 @@ public interface IMultiStateCopycatBlock extends ICopycatBlock, IStateType {
             if (result.consumesAction())
                 return ItemInteractionResult.CONSUME;
         }
-
-        if (player == null || !player.mayBuild())
-            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
 
         String property = getPropertyFromInteraction(state, level, pos, hitResult, true);
 
@@ -327,33 +331,40 @@ public interface IMultiStateCopycatBlock extends ICopycatBlock, IStateType {
         if (placer == null)
             return;
         ItemStack offhandItem = placer.getItemInHand(InteractionHand.OFF_HAND);
-        BlockState appliedState =
-                getAcceptedBlockState(level, pos, offhandItem, Direction.orderedByNearest(placer)[0]);
-
-        if (appliedState == null)
+        if (offhandItem.isEmpty())
             return;
         IMultiStateCopycatBlockEntity copycatBE = getCopycatBlockEntity(level, pos);
         if (copycatBE == null)
             return;
+        ItemStack materialSource = offhandItem.copyWithCount(1);
+        Direction nearestFace = Direction.orderedByNearest(placer)[0];
+        boolean isCreative = placer instanceof Player player && player.isCreative();
         for (String property : this.storageProperties()) {
             if (!partExists(state, property))
                 continue;
             if (copycatBE.getMaterialItemStorage().hasCustomMaterial(property))
                 continue;
 
-            boolean freeToApply = copycatBE.getMaterialItemStorage().getAllConsumedItems().stream().anyMatch(s -> s.getItem() == offhandItem.getItem());
+            BlockState appliedState = getAcceptedBlockState(property, level, pos, materialSource, nearestFace);
+            if (appliedState == null)
+                continue;
+
+            boolean freeToApply = copycatBE.getMaterialItemStorage().getAllConsumedItems().stream()
+                    .anyMatch(s -> s.getItem() == materialSource.getItem());
+            if (!freeToApply && !isCreative && offhandItem.isEmpty())
+                break;
 
             copycatBE.setMaterial(property, appliedState);
             if (!freeToApply)
-                copycatBE.setConsumedItem(property, offhandItem);
+                copycatBE.setConsumedItem(property, materialSource);
 
-            if (placer instanceof Player player && player.isCreative())
+            if (isCreative)
                 continue;
-            if (!freeToApply)
+            if (!freeToApply) {
                 offhandItem.shrink(1);
-            if (offhandItem.isEmpty()) {
-                placer.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
-                break;
+                if (offhandItem.isEmpty()) {
+                    placer.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
+                }
             }
         }
         //TODO: Figure out why sometimes the blocks when placed with the placement helper dont render so we can remove this
@@ -389,9 +400,12 @@ public interface IMultiStateCopycatBlock extends ICopycatBlock, IStateType {
     default void fillEmptyParts(Level level, BlockPos pos, BlockState state, BlockState material) {
         IMultiStateCopycatBlockEntity copycatBE = getCopycatBlockEntity(level, pos);
         if (copycatBE == null) return;
+        ItemStack materialItem = new ItemStack(material.getBlock());
         for (String property : copycatBE.getMaterialItemStorage().getAllProperties()) {
             if (copycatBE.getMaterialItemStorage().hasCustomMaterial(property)) continue;
             if (!partExists(state, property)) continue;
+            BlockState accepted = getAcceptedBlockState(property, level, pos, materialItem, null);
+            if (accepted == null || accepted.getBlock() != material.getBlock()) continue;
             copycatBE.setMaterial(property, material);
         }
     }

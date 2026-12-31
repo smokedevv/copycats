@@ -164,15 +164,16 @@ public interface IMultiStateCopycatBlockEntity extends ICopycatBlockEntity {
 
     default void setMaterial(String property, BlockState blockState) {
         BlockState wrapperState = getBlockState();
+        net.minecraft.world.level.Level level = getLevel();
 
         BlockState finalMaterial = blockState;
-        if (!getMaterialItemStorage().getMaterialItem(property).material().is(finalMaterial.getBlock()))
+        if (level != null && !getMaterialItemStorage().getMaterialItem(property).material().is(finalMaterial.getBlock()))
             for (Direction side : Iterate.directions) {
                 BlockPos neighbour = getBlockPos().relative(side);
-                BlockState neighbourState = getLevel().getBlockState(neighbour);
+                BlockState neighbourState = level.getBlockState(neighbour);
                 if (neighbourState != wrapperState)
                     continue;
-                if (!(getLevel().getBlockEntity(neighbour) instanceof IMultiStateCopycatBlockEntity cbe))
+                if (!(level.getBlockEntity(neighbour) instanceof IMultiStateCopycatBlockEntity cbe))
                     continue;
                 BlockState otherMaterial = cbe.getMaterialItemStorage().getMaterialItem(property).material();
                 if (!otherMaterial.is(blockState.getBlock()))
@@ -232,6 +233,22 @@ public interface IMultiStateCopycatBlockEntity extends ICopycatBlockEntity {
     }
 
     @Override
+    default void accept(BlockEntity other) {
+        if (other instanceof IMultiStateCopycatBlockEntity multiOther) {
+            for (String prop : multiOther.getMaterialItemStorage().getAllProperties()) {
+                MaterialItemStorage.MaterialItem src = multiOther.getMaterialItemStorage().getMaterialItem(prop);
+                MaterialItemStorage.MaterialItem dst = getMaterialItemStorage().getMaterialItem(prop);
+                dst.setMaterial(src.material());
+                dst.setConsumedItem(src.consumedItem());
+                dst.setEnableCT(src.enableCT());
+            }
+            BlockEntityUtils.redraw((BlockEntity) this);
+        } else {
+            ICopycatBlockEntity.super.accept(other);
+        }
+    }
+
+    @Override
     default void transform(BlockEntity blockEntity, StructureTransform transform) {
         getBlock().transformStorage(this.getBlockState(), this, transform);
         for (String key : getMaterialItemStorage().getAllProperties()) {
@@ -241,8 +258,19 @@ public interface IMultiStateCopycatBlockEntity extends ICopycatBlockEntity {
     }
 
     static void read(IMultiStateCopycatBlockEntity self, CompoundTag tag, HolderLookup.Provider registries, boolean clientPacket) {
-        if (self.getBlockState().getBlock() instanceof IMultiStateCopycatBlock) {
+        if (self.getBlockState().getBlock() instanceof IMultiStateCopycatBlock copycatBlock) {
             boolean anyUpdated = self.getMaterialItemStorage().deserialize(tag.getCompound("material_data"), registries);
+
+            if (!clientPacket) {
+                for (String prop : self.getMaterialItemStorage().getAllProperties()) {
+                    MaterialItemStorage.MaterialItem item = self.getMaterialItemStorage().getMaterialItem(prop);
+                    if (item.material() == null || item.material().is(net.minecraft.world.level.block.Blocks.AIR)) {
+                        item.setMaterial(AllBlocks.COPYCAT_BASE.getDefaultState());
+                        item.setConsumedItem(ItemStack.EMPTY);
+                        anyUpdated = true;
+                    }
+                }
+            }
 
             if (anyUpdated)
                 BlockEntityUtils.redraw((BlockEntity) self); // not calling self.redraw() because Extended Cogwheels overwrites it to be protected

@@ -17,9 +17,12 @@ import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.AgeableMob;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.animal.Cat;
@@ -28,6 +31,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.EntityBlock;
@@ -122,9 +126,45 @@ public abstract class CatMixin extends TamableAnimal implements ICopycatCat {
 
         if (compound.contains("CopycatMaterial", Tag.TAG_COMPOUND)) {
             BlockState material = NbtUtils.readBlockState(this.level().registryAccess().lookupOrThrow(Registries.BLOCK), compound.getCompound("CopycatMaterial"));
-            if (material != null) {
+            if (material != null && !material.is(Blocks.AIR)) {
                 this.setCopycatMaterial(Optional.of(material));
+            } else {
+                this.setCopycatMaterial(Optional.empty());
             }
+        } else {
+            this.setCopycatMaterial(Optional.empty());
+        }
+    }
+
+    @Inject(
+            at = @At("RETURN"),
+            method = "getBreedOffspring(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/AgeableMob;)Lnet/minecraft/world/entity/animal/Cat;"
+    )
+    private void copycats$preventBreedDuplication(ServerLevel level, AgeableMob otherParent, CallbackInfoReturnable<Cat> cir) {
+        Cat child = cir.getReturnValue();
+        if (child != null && CCCatVariants.isCopyCat(child.getVariant())) {
+            Holder<CatVariant> natural = this.getNaturalVariant();
+            if (CCCatVariants.isCopyCat(natural)) {
+                natural = BuiltInRegistries.CAT_VARIANT.getHolderOrThrow(CatVariant.ALL_BLACK);
+            }
+            child.setVariant(natural);
+            if (child instanceof ICopycatCat copycatChild) {
+                copycatChild.setCopycatMaterial(Optional.empty());
+            }
+        }
+    }
+
+    @Override
+    protected void dropCustomDeathLoot(ServerLevel level, DamageSource damageSource, boolean recentlyHit) {
+        super.dropCustomDeathLoot(level, damageSource, recentlyHit);
+        if (CCCatVariants.isCopyCat(this.getVariant())) {
+            this.getCopycatMaterial().ifPresent(material -> {
+                ItemStack matStack = new ItemStack(material.getBlock());
+                if (!matStack.isEmpty()) {
+                    this.spawnAtLocation(matStack);
+                }
+            });
+            this.spawnAtLocation(CCBlocks.COPYCAT_BLOCK.asItem());
         }
     }
 
@@ -134,7 +174,7 @@ public abstract class CatMixin extends TamableAnimal implements ICopycatCat {
     )
     private void useCopycat(Player pPlayer, InteractionHand pHand, ItemStack pStack, CallbackInfo ci) {
         if (pStack.is(CCBlocks.COPYCAT_BLOCK.asItem())) {
-            this.playSound(SoundEvents.ITEM_FRAME_ADD_ITEM, 75f, .95f);
+            this.playSound(SoundEvents.ITEM_FRAME_ADD_ITEM, 0.75f, .95f);
         }
     }
 
@@ -144,6 +184,7 @@ public abstract class CatMixin extends TamableAnimal implements ICopycatCat {
             cancellable = true
     )
     private void copycatInteract(Player pPlayer, InteractionHand pHand, CallbackInfoReturnable<InteractionResult> cir) {
+        if (!pPlayer.mayBuild() || (this.isTame() && !this.isOwnedBy(pPlayer))) return;
         ItemStack stack = pPlayer.getItemInHand(pHand);
         if (stack.is(CCBlocks.COPYCAT_BLOCK.asItem())) {
             Holder<CatVariant> currentVariant = getVariant();
@@ -166,11 +207,18 @@ public abstract class CatMixin extends TamableAnimal implements ICopycatCat {
                 if (material.isPresent()) {
                     // Take the material off the cat, the cat stays a copycat without a texture.
                     this.setCopycatMaterial(Optional.empty());
-                    this.spawnAtLocation(new ItemStack(material.get().getBlock()));
+                    if (!pPlayer.getAbilities().instabuild) {
+                        ItemStack drop = new ItemStack(material.get().getBlock());
+                        if (!drop.isEmpty()) {
+                            this.spawnAtLocation(drop);
+                        }
+                    }
                 } else {
                     // Take the copycat off the cat, the cat goes back to its natural variant.
                     this.setVariant(this.getNaturalVariant());
-                    this.spawnAtLocation(CCBlocks.COPYCAT_BLOCK.asItem());
+                    if (!pPlayer.getAbilities().instabuild) {
+                        this.spawnAtLocation(CCBlocks.COPYCAT_BLOCK.asItem());
+                    }
                 }
                 this.setPersistenceRequired();
                 SoundType soundType = CCBlocks.COPYCAT_BLOCK.getDefaultState().getSoundType();
@@ -181,10 +229,20 @@ public abstract class CatMixin extends TamableAnimal implements ICopycatCat {
                 && copycats$isAcceptedMaterial(blockItem.getBlock().defaultBlockState())) {
             // Give the copycat cat the texture of the material that is held.
             BlockState material = blockItem.getBlock().defaultBlockState();
+            if (this.getCopycatMaterial().isPresent() && this.getCopycatMaterial().get().is(material.getBlock())) {
+                return;
+            }
 
             if (!level().isClientSide()) {
                 // The material that was on the cat before is handed back.
-                this.getCopycatMaterial().ifPresent(previous -> this.spawnAtLocation(new ItemStack(previous.getBlock())));
+                if (!pPlayer.getAbilities().instabuild) {
+                    this.getCopycatMaterial().ifPresent(previous -> {
+                        ItemStack drop = new ItemStack(previous.getBlock());
+                        if (!drop.isEmpty()) {
+                            this.spawnAtLocation(drop);
+                        }
+                    });
+                }
                 this.setCopycatMaterial(Optional.of(material));
                 this.setPersistenceRequired();
                 if (!pPlayer.getAbilities().instabuild) {

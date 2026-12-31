@@ -5,6 +5,7 @@ import com.copycatsplus.copycats.content.copycat.shaft.CopycatShaftBlock;
 import com.copycatsplus.copycats.foundation.copycat.model.kinetic.*;
 import com.simibubi.create.content.kinetics.base.KineticBlockEntityVisual;
 import com.simibubi.create.content.kinetics.base.RotatingInstance;
+import com.simibubi.create.content.kinetics.simpleRelays.BracketedKineticBlockEntityRenderer;
 import com.simibubi.create.content.kinetics.simpleRelays.ICogWheel;
 import com.simibubi.create.foundation.render.AllInstanceTypes;
 import dev.engine_room.flywheel.api.instance.Instance;
@@ -56,18 +57,23 @@ public class CopycatCogWheelVisual extends KineticBlockEntityVisual<CopycatCogWh
                             ? CCCopycatPartialModels.LARGE_COGWHEEL
                             : CCCopycatPartialModels.COGWHEEL;
                 }
+                Direction.Axis axis = blockEntity.getBlockState().getValue(CopycatShaftBlock.AXIS);
+                RotatingInstance instance = instancerProvider()
+                        .instancer(AllInstanceTypes.ROTATING, KineticCopycatRenderer.getInstancedModel(
+                                partialModel,
+                                blockEntity,
+                                key
+                        ))
+                        .createInstance()
+                        .rotateToFace(from, axis)
+                        .setup(blockEntity)
+                        .setPosition(getVisualPosition());
+                if (key.equals(CopycatCogWheelBlock.Part.SHAFT.getSerializedName()) && ICogWheel.isLargeCog(blockEntity.getBlockState())) {
+                    instance.setRotationOffset(BracketedKineticBlockEntityRenderer.getShaftAngleOffset(axis, pos));
+                }
                 return CopycatInstance.of(
                         KineticCopycatRenderData.of(partialModel, blockEntity, key),
-                        instancerProvider()
-                                .instancer(AllInstanceTypes.ROTATING, KineticCopycatRenderer.getInstancedModel(
-                                        partialModel,
-                                        blockEntity,
-                                        key
-                                ))
-                                .createInstance()
-                                .rotateToFace(from, rotationAxis())
-                                .setup(blockEntity)
-                                .setPosition(getVisualPosition())
+                        instance
                 );
             }
         };
@@ -75,6 +81,10 @@ public class CopycatCogWheelVisual extends KineticBlockEntityVisual<CopycatCogWh
 
     @Override
     public void update(float pt) {
+        this.from = Direction.fromAxisAndDirection(
+                blockEntity.getBlockState().getValue(CopycatShaftBlock.AXIS),
+                Direction.AxisDirection.POSITIVE
+        );
         instances.update(pt);
     }
 

@@ -8,8 +8,8 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtUtils;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.server.ServerLifecycleHooks;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -173,8 +173,12 @@ public class MaterialItemStorage {
         }
 
         public static MaterialItem deserialize(CompoundTag tag, HolderLookup.Provider registries) {
+            BlockState material = NbtUtils.readBlockState(BuiltInRegistries.BLOCK.asLookup(), tag.getCompound("material"));
+            if (material.is(Blocks.AIR)) {
+                material = AllBlocks.COPYCAT_BASE.getDefaultState();
+            }
             return new MaterialItem(
-                    NbtUtils.readBlockState(BuiltInRegistries.BLOCK.asLookup(), tag.getCompound("material")),
+                    material,
                     ItemStack.parseOptional(registries, tag.getCompound("consumedItem")),
                     !tag.contains("enableCT") || tag.getBoolean("enableCT")
             );

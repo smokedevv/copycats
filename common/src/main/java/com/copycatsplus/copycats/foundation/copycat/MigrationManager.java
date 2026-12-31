@@ -6,14 +6,18 @@ import com.copycatsplus.copycats.Copycats;
 import com.copycatsplus.copycats.config.CCConfigs;
 import com.copycatsplus.copycats.foundation.copycat.multistate.MultiStateCopycatBlock;
 import com.copycatsplus.copycats.foundation.copycat.multistate.MultiStateCopycatBlockEntity;
+import com.copycatsplus.copycats.utility.LogicalSidedProvider;
+import com.copycatsplus.copycats.utility.Platform;
 import com.simibubi.create.AllBlockEntityTypes;
 import com.simibubi.create.content.decoration.copycat.CopycatBlockEntity;
-import com.tterrag.registrate.util.entry.RegistryEntry;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -28,27 +32,40 @@ public class MigrationManager {
         return CCConfigs.safeGetter(() -> CCConfigs.common().disableMigration.get(), false).get();
     }
 
+    private static HolderLookup.Provider getStructureRegistries() {
+        Object serverLoop = LogicalSidedProvider.WORKQUEUE.get(Platform.Environment.SERVER);
+        if (serverLoop instanceof MinecraftServer server) {
+            return server.registryAccess();
+        }
+        return RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY);
+    }
+
     public static StructureBlockInfo migrateStructure(StructureBlockInfo info) {
         if (migrationDisabled()) return info;
 
         BlockState state = info.state();
         CompoundTag nbt = info.nbt();
         if (state.getBlock() instanceof MultiStateCopycatBlock && nbt != null && nbt.contains("Material")) {
+            HolderLookup.Provider registries = getStructureRegistries();
             BlockPos pos = info.pos();
             CopycatBlockEntity be = AllBlockEntityTypes.COPYCAT.create(pos, state);
-            be.loadWithComponents(nbt, be.getLevel().registryAccess());
+            if (be == null) return info;
+            be.loadWithComponents(nbt, registries);
             MultiStateCopycatBlockEntity multiBe = CCBlockEntityTypes.MULTI_STATE_COPYCAT.create(pos, state);
+            if (multiBe == null) return info;
             multiBe.migrateData((ICopycatBlockEntity) be);
-            nbt = multiBe.saveWithId(be.getLevel().registryAccess());
+            nbt = multiBe.saveWithId(registries);
             return new StructureTemplate.StructureBlockInfo(pos, state, nbt);
         } else if (state.getBlock() instanceof CCCopycatBlock &&
                 nbt != null &&
                 nbt.contains("id") &&
                 nbt.getString("id").equals(AllBlockEntityTypes.COPYCAT.getId().toString())) {
+            HolderLookup.Provider registries = getStructureRegistries();
             BlockPos pos = info.pos();
             CCCopycatBlockEntity be = CCBlockEntityTypes.COPYCAT.create(pos, state);
-            be.loadWithComponents(nbt, be.getLevel().registryAccess());
-            nbt = be.saveWithId(be.getLevel().registryAccess());
+            if (be == null) return info;
+            be.loadWithComponents(nbt, registries);
+            nbt = be.saveWithId(registries);
             return new StructureTemplate.StructureBlockInfo(pos, state, nbt);
         }
         return info;
@@ -60,22 +77,25 @@ public class MigrationManager {
         BlockPos pos = blockEntity.getBlockPos();
         BlockState state = chunk.getBlockState(pos);
         if (isCopycatAndNeedingConversion(state, blockEntity)) {
+            HolderLookup.Provider registries = chunk.getLevel().registryAccess();
             if (CCBlocks.getAllRegisteredMultiStateBlocks().stream().map(entry -> entry.get()).collect(Collectors.toSet()).contains(state.getBlock())) {
-                CompoundTag oldTag = blockEntity.saveWithFullMetadata(blockEntity.getLevel().registryAccess());
+                CompoundTag oldTag = blockEntity.saveWithFullMetadata(registries);
 
                 // Create and initialize the new BlockEntity
                 MultiStateCopycatBlockEntity newBlockEntity = CCBlockEntityTypes.MULTI_STATE_COPYCAT.create(pos, state);
-                newBlockEntity.loadWithComponents(oldTag, blockEntity.getLevel().registryAccess());
+                if (newBlockEntity == null) return blockEntity;
+                newBlockEntity.loadWithComponents(oldTag, registries);
 
                 // Migrate data from the old BlockEntity
                 newBlockEntity.migrateData((ICopycatBlockEntity) blockEntity);
 
                 return newBlockEntity;
             } else {
-                CompoundTag oldTag = blockEntity.saveWithFullMetadata(blockEntity.getLevel().registryAccess());
+                CompoundTag oldTag = blockEntity.saveWithFullMetadata(registries);
 
                 CCCopycatBlockEntity newBlockEntity = CCBlockEntityTypes.COPYCAT.create(pos, state);
-                newBlockEntity.loadWithComponents(oldTag, blockEntity.getLevel().registryAccess());
+                if (newBlockEntity == null) return blockEntity;
+                newBlockEntity.loadWithComponents(oldTag, registries);
 
                 return newBlockEntity;
             }

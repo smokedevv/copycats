@@ -127,7 +127,7 @@ public class ScaledBlockAndTintGetter implements BlockAndTintGetter {
 
     @Override
     public int getBlockTint(@NotNull BlockPos pBlockPos, @NotNull ColorResolver pColorResolver) {
-        return wrapped.getBlockTint(pBlockPos, pColorResolver);
+        return wrapped.getBlockTint(getTruePos(pBlockPos), pColorResolver);
     }
 }
 

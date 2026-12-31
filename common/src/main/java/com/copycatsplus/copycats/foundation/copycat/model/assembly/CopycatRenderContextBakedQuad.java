@@ -136,7 +136,10 @@ public class CopycatRenderContextBakedQuad extends CopycatRenderContext.Base<Lis
         }
 
         public BakedQuad toBakedQuad() {
-            return new BakedQuad(getVertices(), getTintIndex(), getDirection(), new MultiStateTextureAtlasSprite(property, getSprite()), isShade());
+            TextureAtlasSprite sprite = getTintIndex() != -1 && property != null
+                    ? new MultiStateTextureAtlasSprite(property, getSprite())
+                    : getSprite();
+            return new BakedQuad(getVertices(), getTintIndex(), getDirection(), sprite, isShade());
         }
     }
 }

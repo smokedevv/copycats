@@ -31,10 +31,12 @@ public enum CCKeys {
     public boolean isPressed() {
         if (!modifiable)
             return isKeyDown(key);
-        return keybind.isDown();
+        return keybind != null && keybind.isDown();
     }
 
     public String getBoundKey() {
+        if (keybind == null)
+            return InputConstants.Type.KEYSYM.getOrCreate(key).getDisplayName().getString().toUpperCase();
         return keybind.getTranslatedKeyMessage()
                 .getString()
                 .toUpperCase();

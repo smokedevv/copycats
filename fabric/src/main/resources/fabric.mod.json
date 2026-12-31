@@ -28,6 +28,9 @@
     "jei_mod_plugin": [
       "com.copycatsplus.copycats.compat.recipe_viewers.CopycatsJEI"
     ],
+    "emi": [
+      "com.copycatsplus.copycats.compat.recipe_viewers.CopycatsEMI"
+    ],
     "additional-placements-generators": [
       "com.copycatsplus.copycats.compat.AdditionalPlacementsCompat"
     ]

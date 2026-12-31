@@ -46,8 +46,12 @@ public class BlockEntityUtils {
 
     public static int getLightEmission(BlockEntity blockEntity) {
         if (blockEntity instanceof IMultiStateCopycatBlockEntity multiStateBE) {
+            BlockState state = multiStateBE.getBlockState();
+            var copycatBlock = multiStateBE.getBlock();
             int light = 0;
-            for (BlockState material : multiStateBE.getMaterialItemStorage().getAllMaterials()) {
+            for (String prop : multiStateBE.getMaterialItemStorage().getAllProperties()) {
+                if (!copycatBlock.partExists(state, prop)) continue;
+                BlockState material = multiStateBE.getMaterialItemStorage().getMaterialItem(prop).material();
                 light = Math.max(light, material.getLightEmission(multiStateBE.getLevel(), multiStateBE.getBlockPos()));
             }
             return light;

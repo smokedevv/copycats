@@ -2,12 +2,17 @@ package com.copycatsplus.copycats.neoforge;
 
 import com.copycatsplus.copycats.Copycats;
 import com.copycatsplus.copycats.CopycatsClient;
+import com.copycatsplus.copycats.config.CCConfigs;
+import com.copycatsplus.copycats.config.SyncConfigBase;
+import com.copycatsplus.copycats.foundation.copycat.CopycatCatTextures;
 import com.copycatsplus.copycats.foundation.copycat.model.kinetic.RendererReloadCache;
 import dev.engine_room.flywheel.api.event.ReloadLevelRendererEvent;
+import net.createmod.catnip.config.ConfigBase;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.javafmlmod.FMLModContainer;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.common.NeoForge;
 
 @Mod(value = Copycats.MODID, dist = Dist.CLIENT)
@@ -15,6 +20,17 @@ public class CopycatsClientImpl {
 
     public CopycatsClientImpl(FMLModContainer container, IEventBus modBus) {
         CopycatsClient.init();
-        NeoForge.EVENT_BUS.<ReloadLevelRendererEvent>addListener(RendererReloadCache::onReloadLevelRenderer);
+        NeoForge.EVENT_BUS.<ReloadLevelRendererEvent>addListener(e -> {
+            RendererReloadCache.clearAll();
+            CopycatCatTextures.clearCache();
+        });
+        NeoForge.EVENT_BUS.<ClientPlayerNetworkEvent.LoggingOut>addListener(e -> {
+            for (ConfigBase config : CCConfigs.CONFIGS.values()) {
+                if (config instanceof SyncConfigBase syncConfig) {
+                    syncConfig.clearSyncConfig();
+                }
+            }
+            CopycatCatTextures.clearCache();
+        });
     }
 }

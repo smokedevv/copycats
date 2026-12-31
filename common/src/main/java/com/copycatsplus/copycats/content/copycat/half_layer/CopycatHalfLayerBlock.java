@@ -198,12 +198,14 @@ public class CopycatHalfLayerBlock extends WaterloggedMultiStateCopycatBlock imp
 
     @Override
     public InteractionResult onSneakWrenched(BlockState state, UseOnContext context) {
-        if (state.getValue(POSITIVE_LAYERS) + state.getValue(NEGATIVE_LAYERS) <= 1)
-            return super.onSneakWrenched(state, context);
-
         Level world = context.getLevel();
         BlockPos pos = context.getClickedPos();
         Player player = context.getPlayer();
+        if (player != null && (!player.mayBuild() || !world.mayInteract(player, pos)))
+            return InteractionResult.PASS;
+        if (state.getValue(POSITIVE_LAYERS) + state.getValue(NEGATIVE_LAYERS) <= 1)
+            return super.onSneakWrenched(state, context);
+
         Vec3 clickPosition = context.getClickLocation()
                 .subtract(Vec3.atLowerCornerOf(context.getClickedFace().getNormal()).scale(1 / 16f))
                 .subtract(Vec3.atLowerCornerOf(pos));
@@ -213,7 +215,10 @@ public class CopycatHalfLayerBlock extends WaterloggedMultiStateCopycatBlock imp
         } else {
             targetProp = POSITIVE_LAYERS;
         }
-        if (state.getValue(targetProp) == 1)
+        int currentLayers = state.getValue(targetProp);
+        if (currentLayers <= 0)
+            return InteractionResult.PASS;
+        if (currentLayers == 1)
             onWrenched(state, context);
         if (world instanceof ServerLevel serverLevel) {
             if (player != null) {
@@ -228,7 +233,7 @@ public class CopycatHalfLayerBlock extends WaterloggedMultiStateCopycatBlock imp
             }
             BlockPos up = pos.relative(Direction.UP);
             // need to call updateShape before setBlock to schedule a tick for water
-            world.setBlockAndUpdate(pos, state.setValue(targetProp, state.getValue(targetProp) - 1).updateShape(Direction.UP, world.getBlockState(up), world, pos, up));
+            world.setBlockAndUpdate(pos, state.setValue(targetProp, currentLayers - 1).updateShape(Direction.UP, world.getBlockState(up), world, pos, up));
             IWrenchable.playRemoveSound(world, pos);
         }
         return InteractionResult.SUCCESS;

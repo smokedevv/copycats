@@ -26,6 +26,7 @@ public class BlockStateBaseMixin {
         try {
             if (instance.getBlockHolder().is(COPYCAT_BASE)) {
                 cir.setReturnValue(false);
+                return;
             }
         } catch (IllegalStateException e) {
             // todo: illegal access if resource location is accessed before registry is initialized

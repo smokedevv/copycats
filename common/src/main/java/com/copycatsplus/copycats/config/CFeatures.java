@@ -62,10 +62,20 @@ public class CFeatures extends SyncConfigBase {
     protected void readSyncConfig(CompoundTag nbt) {
         synchronizedToggles = new HashMap<>();
         for (String key : nbt.getAllKeys()) {
-            ResourceLocation location = ResourceLocation.parse(key);
-            synchronizedToggles.put(location, nbt.getBoolean(key));
+            ResourceLocation location = ResourceLocation.tryParse(key);
+            if (location != null) {
+                synchronizedToggles.put(location, nbt.getBoolean(key));
+            }
         }
         FeatureToggle.refreshItemVisibility();
+    }
+
+    @Override
+    protected void onClearSyncConfig() {
+        if (synchronizedToggles != null) {
+            synchronizedToggles = null;
+            FeatureToggle.refreshItemVisibility();
+        }
     }
 
     @Override

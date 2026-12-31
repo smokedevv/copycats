@@ -112,12 +112,13 @@ public class CopycatSliceBlock extends CCWaterloggedCopycatBlock implements Spec
 
     @Override
     public InteractionResult onSneakWrenched(BlockState state, UseOnContext context) {
-        if (state.getValue(LAYERS) <= 1)
-            return super.onSneakWrenched(state, context);
-
         Level world = context.getLevel();
         BlockPos pos = context.getClickedPos();
         Player player = context.getPlayer();
+        if (player != null && (!player.mayBuild() || !world.mayInteract(player, pos)))
+            return InteractionResult.PASS;
+        if (state.getValue(LAYERS) <= 1)
+            return super.onSneakWrenched(state, context);
         if (world instanceof ServerLevel serverLevel) {
             if (player != null && !player.isCreative()) {
                 // Respect loot tables

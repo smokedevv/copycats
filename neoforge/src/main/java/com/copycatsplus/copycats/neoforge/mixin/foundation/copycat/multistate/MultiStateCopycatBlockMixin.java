@@ -94,7 +94,7 @@ public abstract class MultiStateCopycatBlockMixin extends Block implements IBloc
                 count++;
                 bonus += mat.is(Blocks.AIR) ? super.getFriction(state, level, pos, entity) : mat.getFriction(level, pos, entity);
             }
-            return bonus / count;
+            return count == 0 ? super.getFriction(state, level, pos, entity) : bonus / count;
         } else {
             return super.getFriction(state, level, pos, entity);
         }
@@ -117,9 +117,11 @@ public abstract class MultiStateCopycatBlockMixin extends Block implements IBloc
             IMultiStateCopycatBlockEntity copycatBE = copycatBlock.getCopycatBlockEntity(level, pos);
             if (copycatBE == null)
                 return super.getExplosionResistance(state, level, pos, explosion);
-            copycatBE.getMaterialItemStorage().getAllMaterials().forEach(bs -> {
+            for (String property : copycatBE.getMaterialItemStorage().getAllProperties()) {
+                if (!copycatBlock.partExists(state, property)) continue;
+                BlockState bs = copycatBE.getMaterialItemStorage().getMaterialItem(property).material();
                 explosionResistance.accumulateAndGet(bs.getBlock().getExplosionResistance(), Math::max);
-            });
+            }
             return explosionResistance.get();
         } else {
             return super.getExplosionResistance(state, level, pos, explosion);
@@ -135,7 +137,7 @@ public abstract class MultiStateCopycatBlockMixin extends Block implements IBloc
         BlockState material = property == null ? ICopycatBlock.getMaterial(level, pos) : IMultiStateCopycatBlock.getMaterial(level, pos, property);
         if (AllBlocks.COPYCAT_BASE.has(material) || player != null && player.isSteppingCarefully())
             return new ItemStack(this);
-        return material.getBlock().getCloneItemStack(level, pos, material);
+        return material.getCloneItemStack(target, level, pos, player);
     }
 
     @Override
@@ -185,7 +187,11 @@ public abstract class MultiStateCopycatBlockMixin extends Block implements IBloc
             IMultiStateCopycatBlockEntity copycatBE = copycatBlock.getCopycatBlockEntity(level, pos);
             if (copycatBE == null)
                 return super.getEnchantPowerBonus(state, level, pos);
-            copycatBE.getMaterialItemStorage().getAllMaterials().forEach(mat -> bonus.accumulateAndGet(mat.getEnchantPowerBonus(level, pos), Float::max));
+            for (String property : copycatBE.getMaterialItemStorage().getAllProperties()) {
+                if (!copycatBlock.partExists(state, property)) continue;
+                BlockState mat = copycatBE.getMaterialItemStorage().getMaterialItem(property).material();
+                bonus.accumulateAndGet(mat.getEnchantPowerBonus(level, pos), Float::max);
+            }
             return bonus.get();
         } else {
             return super.getEnchantPowerBonus(state, level, pos);

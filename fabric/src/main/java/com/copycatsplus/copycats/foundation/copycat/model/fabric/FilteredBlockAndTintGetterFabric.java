@@ -60,7 +60,9 @@ public class FilteredBlockAndTintGetterFabric extends FilteredBlockAndTintGetter
     public Object getBlockEntityRenderData(BlockPos pos) {
         if (pos.equals(origin))
             return renderData;
-        else if (wrapped instanceof FabricBlockView blockView) {
+        if (!filter.test(pos))
+            return null;
+        if (wrapped instanceof FabricBlockView blockView) {
             return blockView.getBlockEntityRenderData(pos);
         }
         return null;

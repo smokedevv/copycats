@@ -252,38 +252,28 @@ public class CopycatBoardBlock extends WaterloggedMultiStateCopycatBlock impleme
 
     @Override
     public InteractionResult onSneakWrenched(BlockState state, UseOnContext context) {
-        onWrenched(state, context);
+        Level world = context.getLevel();
+        BlockPos pos = context.getClickedPos();
+        Player player = context.getPlayer();
+        if (player != null && (!player.mayBuild() || !world.mayInteract(player, pos)))
+            return InteractionResult.PASS;
+
         int faceCount = 0;
         for (Direction direction : Iterate.directions) {
             if (state.getValue(byDirection(direction))) faceCount++;
         }
         if (faceCount <= 1) return super.onSneakWrenched(state, context);
 
-        List<Direction> options = new ArrayList<>(6);
-        for (Direction direction : Iterate.directions) {
-            if (!state.getValue(byDirection(direction))) continue;
-            double pos = getByAxis(context.getClickedPos(), direction.getAxis());
-            if (getByAxis(direction.getNormal(), direction.getAxis()) > 0) pos += 1;
-            double loc = getByAxis(context.getClickLocation(), direction.getAxis());
-            if (Math.abs(pos - loc) < 2 / 16.0) {
-                options.add(direction);
-            }
-        }
-        if (options.size() > 1) {
-            Direction backup = options.get(0);
-            options.removeIf(d -> d.getAxis() != context.getClickedFace().getAxis());
-            if (options.size() == 0) options.add(backup);
-        }
-        if (options.size() == 0) {
-            return super.onSneakWrenched(state, context);
+        String property = getPropertyFromInteraction(state, world, pos, context.getClickLocation(), context.getClickedFace(), true);
+        Direction targetFace = Direction.byName(property);
+        if (targetFace == null || !state.getValue(byDirection(targetFace))) {
+            return InteractionResult.PASS;
         }
 
-        Level world = context.getLevel();
-        BlockPos pos = context.getClickedPos();
-        Player player = context.getPlayer();
+        onWrenched(state, context);
         if (world instanceof ServerLevel) {
             if (player != null) {
-                List<ItemStack> drops = Block.getDrops(defaultBlockState().setValue(byDirection(options.get(0)), true), (ServerLevel) world, pos, world.getBlockEntity(pos), player, context.getItemInHand());
+                List<ItemStack> drops = Block.getDrops(defaultBlockState().setValue(byDirection(targetFace), true), (ServerLevel) world, pos, world.getBlockEntity(pos), player, context.getItemInHand());
                 if (!player.isCreative()) {
                     for (ItemStack drop : drops) {
                         player.getInventory().placeItemBackInInventory(drop);
@@ -291,7 +281,7 @@ public class CopycatBoardBlock extends WaterloggedMultiStateCopycatBlock impleme
                 }
             }
             BlockPos up = pos.relative(Direction.UP);
-            world.setBlockAndUpdate(pos, state.setValue(byDirection(options.get(0)), false).updateShape(Direction.UP, world.getBlockState(up), world, pos, up));
+            world.setBlockAndUpdate(pos, state.setValue(byDirection(targetFace), false).updateShape(Direction.UP, world.getBlockState(up), world, pos, up));
             IWrenchable.playRemoveSound(world, pos);
         }
         return InteractionResult.SUCCESS;

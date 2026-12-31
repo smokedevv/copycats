@@ -3,10 +3,9 @@
   "minVersion": "0.8",
   "package": "com.copycatsplus.copycats.fabric.mixin",
   "plugin": "com.copycatsplus.copycats.mixin.MixinPlugin",
-  "compatibilityLevel": "JAVA_17",
+  "compatibilityLevel": "JAVA_21",
   "mixins": [
     "HolderReferenceMixin",
-    "compat.moreculling.MoreCullingConfigMixin",
     "foundation.copycat.CopycatBlockEntityMixin$BlockEntityWithoutAttachmentData",
     "foundation.copycat.CopycatBlockEntityMixin$FluidPipeData",
     "foundation.copycat.CopycatBlockEntityMixin$StraightPipeData",
@@ -15,6 +14,7 @@
     "foundation.copycat.multistate.MultiStateCopycatBlockMixin"
   ],
   "client": [
+    "compat.moreculling.MoreCullingConfigMixin",
     "featuretoggle.SubMenuConfigScreenMixin"
   ],
   "injectors": {

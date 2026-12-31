@@ -56,7 +56,7 @@ public abstract class CopycatPanelBlockMixin extends WaterloggedCopycatBlock imp
 
     @Override
     public BlockState getAppearance(BlockState state, BlockAndTintGetter level, BlockPos pos, Direction side, @Nullable BlockState queryState, @Nullable BlockPos queryPos) {
-        if (!this.isCTEnabled(state, level, queryPos))
+        if (!this.isCTEnabled(state, level, pos))
             return state;
         return super.getAppearance(state, level, pos, side, queryState, queryPos);
     }

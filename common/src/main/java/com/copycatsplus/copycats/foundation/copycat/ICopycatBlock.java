@@ -109,13 +109,13 @@ public interface ICopycatBlock extends IWrenchable, IStateType, TransformableBlo
     }
 
     default InteractionResult toggleCT(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hitResult) {
+        if (player == null || !player.mayBuild() || !level.mayInteract(player, pos))
+            return InteractionResult.PASS;
         if (player.isShiftKeyDown()) {
             if (!canToggleCT(state, level, pos))
                 return InteractionResult.PASS;
             BlockEntity be = level.getBlockEntity(pos);
             if (!(be instanceof ICopycatBlockEntity fbe))
-                return InteractionResult.PASS;
-            if (!canToggleCT(state, level, pos))
                 return InteractionResult.PASS;
             fbe.setCTEnabled(!fbe.isCTEnabled());
             BlockEntityUtils.redraw((BlockEntity) fbe);
@@ -126,20 +126,60 @@ public interface ICopycatBlock extends IWrenchable, IStateType, TransformableBlo
 
     @Override
     default InteractionResult onSneakWrenched(BlockState state, UseOnContext context) {
-        onWrenched(state, context);
-        return IWrenchable.super.onSneakWrenched(state, context);
+        Level level = context.getLevel();
+        BlockPos pos = context.getClickedPos();
+        Player player = context.getPlayer();
+        if (player != null && (!player.mayBuild() || !level.mayInteract(player, pos)))
+            return InteractionResult.PASS;
+        if (level.isClientSide())
+            return IWrenchable.super.onSneakWrenched(state, context);
+
+        ICopycatBlockEntity copycatBE = getCopycatBlockEntity(level, pos);
+        if (copycatBE instanceof com.copycatsplus.copycats.foundation.copycat.multistate.IMultiStateCopycatBlockEntity multiBE) {
+            java.util.Map<String, ItemStack> saved = new java.util.HashMap<>();
+            for (String prop : multiBE.getMaterialItemStorage().getAllProperties()) {
+                ItemStack item = multiBE.getMaterialItemStorage().getMaterialItem(prop).consumedItem();
+                if (!item.isEmpty()) {
+                    saved.put(prop, item.copy());
+                    multiBE.getMaterialItemStorage().getMaterialItem(prop).setConsumedItem(ItemStack.EMPTY);
+                }
+            }
+            InteractionResult result = IWrenchable.super.onSneakWrenched(state, context);
+            if (level.getBlockState(pos).is(state.getBlock())) {
+                saved.forEach((prop, item) -> multiBE.getMaterialItemStorage().getMaterialItem(prop).setConsumedItem(item));
+            } else if (player != null && !player.isCreative()) {
+                saved.values().forEach(item -> player.getInventory().placeItemBackInInventory(item));
+            }
+            return result;
+        }
+
+        ItemStack savedConsumed = copycatBE != null ? copycatBE.getConsumedItem().copy() : ItemStack.EMPTY;
+        if (copycatBE != null && !savedConsumed.isEmpty()) {
+            copycatBE.setConsumedItemInternal(ItemStack.EMPTY);
+        }
+        InteractionResult result = IWrenchable.super.onSneakWrenched(state, context);
+        if (level.getBlockState(pos).is(state.getBlock())) {
+            if (copycatBE != null && !savedConsumed.isEmpty()) {
+                copycatBE.setConsumedItemInternal(savedConsumed);
+            }
+        } else if (player != null && !player.isCreative() && !savedConsumed.isEmpty()) {
+            player.getInventory().placeItemBackInInventory(savedConsumed);
+        }
+        return result;
     }
 
     @Override
     default InteractionResult onWrenched(BlockState state, UseOnContext context) {
+        Player player = context.getPlayer();
+        if (player != null && (!player.mayBuild() || !context.getLevel().mayInteract(player, context.getClickedPos())))
+            return InteractionResult.PASS;
         ICopycatBlockEntity copycatBE = getCopycatBlockEntity(context.getLevel(), context.getClickedPos());
         if (copycatBE == null)
             return InteractionResult.PASS;
         ItemStack consumedItem = copycatBE.getConsumedItem();
         if (!copycatBE.hasCustomMaterial())
             return InteractionResult.PASS;
-        Player player = context.getPlayer();
-        if (!player.isCreative())
+        if (player != null && !player.isCreative())
             player.getInventory()
                     .placeItemBackInInventory(consumedItem);
         context.getLevel()
@@ -219,6 +259,9 @@ public interface ICopycatBlock extends IWrenchable, IStateType, TransformableBlo
     }
 
     default ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hitResult) {
+        if (player == null || !player.mayBuild() || !level.mayInteract(player, pos))
+            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+
         // prioritize wrench interactions over others
         if (stack.is(TagUtils.getWrenchTag())) {
             InteractionResult result = AllItems.WRENCH.get().useOn(new UseOnContext(player, hand, hitResult));
@@ -227,9 +270,6 @@ public interface ICopycatBlock extends IWrenchable, IStateType, TransformableBlo
             if (result.consumesAction())
                 return ItemInteractionResult.SUCCESS;
         }
-
-        if (player == null || !player.mayBuild())
-            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
 
         Direction face = hitResult.getDirection();
         BlockState materialIn = getAcceptedBlockState(level, pos, stack, face);

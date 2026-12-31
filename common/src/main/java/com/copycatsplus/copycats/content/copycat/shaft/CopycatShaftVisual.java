@@ -44,6 +44,7 @@ public class CopycatShaftVisual extends KineticBlockEntityVisual<CopycatShaftBlo
 
             @Override
             public CopycatInstance<RotatingInstance> createInstance(String key) {
+                Direction.Axis axis = blockEntity.getBlockState().getValue(CopycatShaftBlock.AXIS);
                 return CopycatInstance.of(
                         KineticCopycatRenderData.of(CCCopycatPartialModels.SHAFT, blockEntity),
                         instancerProvider()
@@ -52,7 +53,7 @@ public class CopycatShaftVisual extends KineticBlockEntityVisual<CopycatShaftBlo
                                         blockEntity
                                 ))
                                 .createInstance()
-                                .rotateToFace(from, rotationAxis())
+                                .rotateToFace(from, axis)
                                 .setup(blockEntity)
                                 .setPosition(getVisualPosition())
                 );
@@ -62,6 +63,10 @@ public class CopycatShaftVisual extends KineticBlockEntityVisual<CopycatShaftBlo
 
     @Override
     public void update(float pt) {
+        this.from = Direction.fromAxisAndDirection(
+                blockEntity.getBlockState().getValue(CopycatShaftBlock.AXIS),
+                Direction.AxisDirection.POSITIVE
+        );
         instances.update(pt);
     }
 

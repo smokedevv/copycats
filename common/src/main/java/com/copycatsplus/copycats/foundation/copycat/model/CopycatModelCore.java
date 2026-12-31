@@ -32,12 +32,12 @@ public abstract class CopycatModelCore implements CopycatModelPart {
     /**
      * Whether this model core should render enhanced models.
      */
-    public boolean enhanced = true;
+    public volatile boolean enhanced = true;
 
     /**
      * Whether to colorize copycat base models.
      */
-    public boolean colorize = false;
+    public volatile boolean colorize = false;
 
     /**
      * Register all models required to render this copycat.

@@ -74,7 +74,9 @@ public class WrappedRenderWorld extends VirtualRenderWorld {
 
     @Override
     public int getBlockTint(BlockPos pos, ColorResolver resolver) {
-        Biome plainsBiome = Minecraft.getInstance().getConnection().registryAccess().registryOrThrow(Registries.BIOME).getOrThrow(Biomes.PLAINS);
+        var connection = Minecraft.getInstance().getConnection();
+        if (connection == null) return -1;
+        Biome plainsBiome = connection.registryAccess().registryOrThrow(Registries.BIOME).getOrThrow(Biomes.PLAINS);
         return resolver.getColor(plainsBiome, pos.getX(), pos.getZ());
     }
 
